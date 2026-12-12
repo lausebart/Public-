@@ -1,0 +1,7 @@
+# Vorlage für /etc/ntfy/server.yml (ntfy-Server auf dem Pi, nur für Kisros-Mitteilungen).
+# ntfy lauscht nur auf dem Pi selbst; ins Tailnet kommt es über Tailscale Serve (Port 8449).
+# base-url: die eigene Tailnet-Adresse eintragen, z. B. https://<pi>.<tailnet>.ts.net:8449
+base-url: "https://PI-ADRESSE:8449"
+listen-http: "127.0.0.1:2586"
+behind-proxy: true
+# Kein Firebase (firebase-key-file nicht gesetzt), kein upstream-base-url: der Server spricht mit niemandem draußen.

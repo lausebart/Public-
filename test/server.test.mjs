@@ -13,6 +13,7 @@ let mistralAntwort = { einkauf: [], aufgaben: [], termine: [] };
 let letzteAnfrage = null;
 let letzteSprache = null;
 let letzteOcr = null;
+const ntfyEingang = [];
 const pushEingang = [];
 
 const mistral = http.createServer((req, res) => {
@@ -23,6 +24,11 @@ const mistral = http.createServer((req, res) => {
       pushEingang.push({ url: req.url, kopf: req.headers, laenge: Buffer.byteLength(b, "latin1") });
       res.writeHead(req.url === "/push/weg" ? 410 : 201);
       return res.end();
+    }
+    if (req.url === "/ntfy/") {
+      ntfyEingang.push(JSON.parse(b));
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end("{}");
     }
     if (req.url === "/v1/ocr") {
       letzteOcr = JSON.parse(b);
@@ -264,6 +270,35 @@ test("Foto über Mistral OCR, wenn MISTRAL_BILD_MODEL ein OCR-Modell ist", async
     assert.equal(r.status, 200);
     assert.deepEqual(await r.json(), { text: "Einkauf\n\nKäse\nWurst" });
     assert.deepEqual(letzteOcr, { model: "mistral-ocr-latest", document: { type: "image_url", image_url: "data:image/jpeg;base64," + jpeg.toString("base64") } });
+  } finally {
+    zweiter.kill();
+    fs.rmSync(d2, { recursive: true, force: true });
+  }
+});
+
+test("ntfy: Aufgabe für Max geht an seinen Kanal, Test-Knopf ohne Web-Push-Abo, Übersicht zeigt ntfy", async () => {
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const d2 = fs.mkdtempSync(path.join(os.tmpdir(), "kisros-ntfy-"));
+  const m = `http://127.0.0.1:${mistral.address().port}`;
+  const zweiter = spawn(process.execPath, [path.join(HIER, "..", "server.mjs")], {
+    env: { ...process.env, PORT: String(port), STATE_DIRECTORY: d2, PERSONEN: "Max, Lena", NTFY_URL: m + "/ntfy", NTFY_KANAELE: "max=kanal-max-123, Lena=zu", MISTRAL_API_KEY: "k", MISTRAL_URL: m + "/v1/chat/completions", STRATO_SFTP_URL: "" },
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const b2 = `http://127.0.0.1:${port}`;
+  const s2 = (pfad, koerper) => fetch(b2 + pfad, { method: "POST", headers: { "Content-Type": "application/json", "X-Kisros": "1" }, body: JSON.stringify(koerper) });
+  try {
+    await new Promise((ok) => zweiter.stdout.once("data", ok));
+    ntfyEingang.length = 0;
+    await s2("/api/eintraege", { von: "Lena", aufgaben: [{ text: "Müll rausbringen", wer: "Max" }, { text: "Selbst", wer: "Lena" }] });
+    await new Promise((ok) => setTimeout(ok, 300));
+    assert.deepEqual(ntfyEingang, [{ topic: "kanal-max-123", title: "✅ Neue Aufgabe", message: "Müll rausbringen (von Lena)" }]);
+    assert.equal((await s2("/api/push/test", { von: "Max" })).status, 200);
+    assert.equal(ntfyEingang.at(-1).topic, "kanal-max-123");
+    assert.equal((await s2("/api/push/test", { von: "Lena" })).status, 404); // Lenas Kanal „zu“ ist zu kurz → kein ntfy
+    const push = (await (await fetch(b2 + "/api/stand")).json()).push;
+    assert.equal(push.find((x) => x.person === "Max").ntfy, true);
+    assert.ok(push.find((x) => x.person === "Max").ntfyGesendet);
+    assert.equal(push.find((x) => x.person === "Lena").ntfy, false);
   } finally {
     zweiter.kill();
     fs.rmSync(d2, { recursive: true, force: true });

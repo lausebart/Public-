@@ -79,6 +79,11 @@ dafür gibt es „🎤 Sprechen“.
   **Eltern-PIN**. Kinder können Mitteilungen in den Systemeinstellungen trotzdem abschalten.
   Deshalb gibt es eine **Empfangsbestätigung**: Die App zeigt je Person „zuletzt angekommen“,
   „nicht bestätigt“ oder „am Handy abgeschaltet“.
+- **ntfy für Android ohne Google-Dienste:** Web Push läuft in Chrome-Browsern über Googles Push-Dienst und
+  kommt ohne Play-Dienste (z. B. GrapheneOS) nicht an. Dafür läuft ein eigener ntfy-Server auf dem Pi
+  (`deploy/ntfy-server.yml`, nur im Tailnet), und die ntfy-App aus F-Droid hält selbst eine Verbindung.
+  In `NTFY_KANAELE` steht je Person ein geheimer Kanal; neue Aufgaben und Termine gehen zusätzlich dorthin.
+  Eine Empfangsbestätigung gibt es dabei nicht.
 - **Schreibschutz gegen fremde Webseiten:** Schreibende Anfragen brauchen den Kopf `X-Kisros: 1`.
   Eine fremde Webseite kann ihn ohne CORS-Freigabe nicht setzen.
 
@@ -107,7 +112,7 @@ Strato und Push sind optional. Alle Einstellungen stehen in `deploy/super.env.be
 
 - Ob Voxtral die Aufnahmeformate aller Handys annimmt (Android webm/opus, iPhone mp4).
 - Push auf echten Geräten. Das iPhone kann es nur als Home-Bildschirm-App (iOS ab 16.4).
-  Android ohne Google-Dienste vermutlich gar nicht.
+  Android ohne Google-Dienste nicht (bestätigt) – dafür ntfy, das dort funktioniert (GrapheneOS, getestet).
 - Wie oft Dæly die ICS-Adressen neu abruft.
 
 ## Rechtliches

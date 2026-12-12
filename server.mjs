@@ -11,6 +11,8 @@
 //   STRATO_SFTP_URL=sftp://benutzer@host/pfad/familie.ics (im selben Ordner landen familie-<name>.ics),
 //   STRATO_SFTP_PASS, STRATO_HOSTKEY_SHA256
 //   ELTERN_PIN (schützt das Abschalten und Umstellen von Mitteilungen; nur in super.env)
+//   NTFY_URL (eigener ntfy-Server, Standard http://127.0.0.1:2586), NTFY_KANAELE="Name=geheimer-kanal,…"
+//     (für Handys ohne Google-Dienste: Mitteilungen zusätzlich über die ntfy-App; Kanalnamen nur in super.env)
 //   PUSH_SUB (Absenderangabe für Push: die eigene https-Adresse der App oder mailto:…; nur in super.env)
 // Der Push-Schlüssel (VAPID) entsteht beim ersten Start im Datenordner (vapid.json), nie im Repo.
 
@@ -45,9 +47,23 @@ const SFTP_PASS = process.env.STRATO_SFTP_PASS || "";
 const SFTP_HOSTKEY = process.env.STRATO_HOSTKEY_SHA256 || "";
 const PUSH_SUB = process.env.PUSH_SUB || "https://localhost";
 if (!process.env.PUSH_SUB) console.warn("PUSH_SUB fehlt in super.env – Push-Dienste könnten die Absenderangabe ablehnen.");
+const NTFY_URL = (process.env.NTFY_URL || "http://127.0.0.1:2586").replace(/\/+$/, "");
+const NTFY = ntfyKanaele(process.env.NTFY_KANAELE || "");
 const ELTERN_PIN = process.env.ELTERN_PIN || "";
 const PUSH_TEST_URL = process.env.PUSH_TEST_URL || ""; // nur für Tests: nachgebauter Push-Dienst
 const ARTEN = { einkauf: pruefeEinkauf, aufgaben: pruefeAufgabe, termine: pruefeTermin };
+
+/** "Kai=kanal-x, Isa=kanal-y" → { Kai: "kanal-x" }; nur bekannte Personen, nur sichere Kanalnamen. */
+function ntfyKanaele(roh) {
+  const karte = {};
+  for (const teil of roh.split(",")) {
+    const [name, kanal] = teil.split("=").map((x) => (x || "").trim());
+    const person = PERSONEN.find((p) => p.toLowerCase() === name.toLowerCase());
+    if (person && /^[A-Za-z0-9_-]{8,64}$/.test(kanal)) karte[person] = kanal;
+    else if (teil.trim()) console.warn(`NTFY_KANAELE: Eintrag „${name}“ übersprungen (Person unbekannt oder Kanal ungültig: 8–64 Zeichen A–Z, 0–9, _ -)`);
+  }
+  return karte;
+}
 
 fs.mkdirSync(DATEN, { recursive: true });
 const STAND_DATEI = path.join(DATEN, "stand.json");
@@ -135,8 +151,31 @@ function pushUebersicht() {
   return PERSONEN.map((person) => {
     const meine = abos.filter((a) => a.person === person);
     const spaetestens = (feld) => meine.map((a) => a[feld]?.zeit || a[feld] || "").sort().pop() || "";
-    return { person, geraete: meine.length, gesendet: spaetestens("versand"), bestaetigt: spaetestens("quittung"), weg: weg[person] || "" };
+    return { person, geraete: meine.length, gesendet: spaetestens("versand"), bestaetigt: spaetestens("quittung"), weg: weg[person] || "", ntfy: Boolean(NTFY[person]), ntfyGesendet: ntfyGesendet[person] || "", ntfyFehler: ntfyFehler[person] || "" };
   });
+}
+
+// ntfy: eigener Server auf dem Pi; die ntfy-App hält selbst die Verbindung (ohne Google). Keine Empfangsbestätigung.
+const ntfyGesendet = {};
+const ntfyFehler = {};
+async function ntfyAn(person, nachricht) {
+  const kanal = NTFY[person];
+  if (!kanal) return 0;
+  let status = 0;
+  try {
+    // JSON an die Wurzel-Adresse (docs.ntfy.sh/publish): UTF-8 im Körper statt in Kopfzeilen.
+    const r = await fetch(NTFY_URL + "/", {
+      method: "POST",
+      signal: AbortSignal.timeout(10000),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: kanal, title: nachricht.titel, message: nachricht.text, ...(PUSH_SUB.startsWith("https://") && process.env.PUSH_SUB ? { click: PUSH_SUB } : {}) }),
+    });
+    status = r.status;
+  } catch { status = 0; }
+  if (status >= 200 && status < 300) { ntfyGesendet[person] = new Date().toISOString(); ntfyFehler[person] = ""; }
+  else { ntfyFehler[person] = new Date().toISOString(); console.error(`ntfy für ${person}: ${status || "keine Verbindung"}`); }
+  pushVersion += 1;
+  return status;
 }
 
 async function pushAn(abo, nachricht) {
@@ -173,6 +212,7 @@ function benachrichtigen(art, eintraege, von) {
     const n = mitteilung(art, e, von);
     if (!n) continue;
     for (const abo of abos.filter((a) => a.person === e.wer)) pushAn(abo, n);
+    ntfyAn(e.wer, n);
   }
 }
 
@@ -446,6 +486,10 @@ async function api(req, res, url) {
   }
   if (req.method === "POST" && p === "/api/push/test") {
     const meine = abos.filter((a) => a.endpoint === String(k.endpoint ?? ""));
+    if (!meine.length && von && NTFY[von]) {
+      const status = await ntfyAn(von, { titel: "🔔 Kisros", text: `Mitteilungen für ${von} über ntfy funktionieren.` });
+      return status >= 200 && status < 300 ? json(res, 200, { ok: true }) : json(res, 502, { fehler: `ntfy auf dem Pi antwortet mit ${status || "keiner Verbindung"}` });
+    }
     if (!meine.length) return json(res, 404, { fehler: "Dieses Handy ist nicht angemeldet" });
     const status = await pushAn(meine[0], { titel: "🔔 Kisros", text: `Mitteilungen für ${meine[0].person} funktionieren.` });
     return status >= 200 && status < 300 ? json(res, 200, { ok: true }) : json(res, 502, { fehler: `Push-Dienst antwortet mit ${status || "keiner Verbindung"}` });

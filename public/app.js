@@ -169,6 +169,15 @@
     if (!ich || !stand?.personen.includes(ich)) { box.hidden = true; return; }
     box.hidden = false;
     const an = $("push-an"), test = $("push-test"), aus = $("push-aus");
+    const ntfy = stand.push?.find((p) => p.person === ich)?.ntfy;
+    const webAbo = pushMoeglich && sw ? await pushAbo() : null;
+    if (ntfy && !webAbo) {
+      // Handy ohne Google-Dienste: Mitteilungen kommen über die ntfy-App (Kanal steht auf dem Pi).
+      $("push-text").textContent = `🔔 Mitteilungen für ${ich} über die ntfy-App`;
+      an.hidden = aus.hidden = true;
+      test.hidden = false;
+      return;
+    }
     if (!pushMoeglich || !sw) {
       $("push-text").textContent = iosOhneHome
         ? "🔔 Mitteilungen gibt es auf dem iPhone nur, wenn Kisros über Teilen → „Zum Home-Bildschirm“ geöffnet wird."
@@ -231,16 +240,18 @@
   /** Für alle sichtbar: kommt bei wem was an? */
   function pushStatusZeigen() {
     const box = $("push-status");
-    const liste = (stand?.push || []).filter((p) => p.geraete || p.weg);
+    const liste = (stand?.push || []).filter((p) => p.geraete || p.weg || p.ntfy);
     box.hidden = !liste.length;
     box.replaceChildren(...liste.map((p) => {
       let text, warn = false;
+      const ntfy = !p.ntfy ? "" : p.ntfyFehler > p.ntfyGesendet ? ` · ⚠ ntfy-Fehler ${zeitKurz(p.ntfyFehler)}` : p.ntfyGesendet ? ` · ntfy zuletzt gesendet ${zeitKurz(p.ntfyGesendet)}` : " · über ntfy";
+      if (!p.geraete && p.ntfy) { if (p.ntfyFehler > p.ntfyGesendet) warn = true; return h("div", { class: warn ? "warn" : "", text: `🔔 ${p.person}: an${ntfy}` }); }
       if (!p.geraete) { text = `aus – am Handy abgeschaltet (${zeitKurz(p.weg)})`; warn = true; }
       else if (!p.gesendet) text = "an";
       else if (p.bestaetigt >= p.gesendet) text = `an · zuletzt angekommen ${zeitKurz(p.bestaetigt)}`;
       else if (Date.now() - new Date(p.gesendet) > 120000) { text = `an · ⚠ letzte Mitteilung (${zeitKurz(p.gesendet)}) nicht bestätigt`; warn = true; }
       else text = `an · gerade gesendet`;
-      return h("div", { class: warn ? "warn" : "", text: `🔔 ${p.person}: ${text}` });
+      return h("div", { class: warn ? "warn" : "", text: `🔔 ${p.person}: ${text}${ntfy}` });
     }));
   }
 
