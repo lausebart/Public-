@@ -21,7 +21,7 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { pruefeAbo, neueSchluessel, oeffentlich, vapidKopf, verschluesseln, mitteilung } from "./lib/push.mjs";
-import { pruefeErkennung, pruefeEinkauf, pruefeAufgabe, pruefeTermin, anweisung, SCHEMA, kalenderDateien, GRENZEN, alteTermineEntfernen, AUFHEBEN_MONATE } from "./lib/logik.mjs";
+import { pruefeErkennung, pruefeEinkauf, pruefeAufgabe, pruefeTermin, anweisung, SCHEMA, kalenderDateien, GRENZEN, FOTO_ANWEISUNG, alteTermineEntfernen, AUFHEBEN_MONATE } from "./lib/logik.mjs";
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5177);
@@ -32,6 +32,8 @@ const PERSONEN = (process.env.PERSONEN || "").split(",").map((s) => s.trim()).fi
 const MISTRAL_KEY = process.env.MISTRAL_API_KEY || "";
 const MISTRAL_MODEL = process.env.MISTRAL_MODEL || "mistral-small-latest";
 const MISTRAL_URL = process.env.MISTRAL_URL || "https://api.mistral.ai/v1/chat/completions"; // nur für Tests änderbar
+const BILD_MODEL = process.env.MISTRAL_BILD_MODEL || MISTRAL_MODEL; // Foto abschreiben; laut Doku bildfähig: mistral-small-2506, mistral-medium-2508, mistral-large-2512 …
+const OCR_URL = process.env.MISTRAL_OCR_URL || "https://api.mistral.ai/v1/ocr"; // nur für Tests änderbar
 const STT_MODEL = process.env.MISTRAL_STT_MODEL || "voxtral-mini-latest";
 const STT_URL = process.env.MISTRAL_STT_URL || "https://api.mistral.ai/v1/audio/transcriptions"; // nur für Tests änderbar
 const AUDIO_MAX = 4 * 1024 * 1024; // reicht für über eine Minute Sprache
@@ -229,22 +231,17 @@ function bildTyp(b) {
   return "";
 }
 
-/** Text (oder Foto mit optionalem Hinweis) → geprüfte Einträge. Das Foto wird nur weitergereicht, nie gespeichert. */
-async function erkennen(text, bild) {
+/** Text → geprüfte Einträge. */
+async function erkennen(text) {
   if (!MISTRAL_KEY) throw Object.assign(new Error("Kein Mistral-Schlüssel auf dem Pi"), { status: 503 });
   if (zuViele()) throw Object.assign(new Error("Zu viele Anfragen – kurz warten"), { status: 429 });
   const r = await fetch(MISTRAL_URL, {
     method: "POST",
-    signal: AbortSignal.timeout(bild ? 60000 : 20000),
+    signal: AbortSignal.timeout(30000),
     headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${MISTRAL_KEY}` },
     body: JSON.stringify({
-      model: MISTRAL_MODEL, temperature: 0, max_tokens: bild ? 4000 : 1500,
-      messages: [{ role: "system", content: anweisung(PERSONEN) }, {
-        role: "user",
-        content: bild
-          ? [{ type: "text", text: `Foto${text ? `, Hinweis dazu: ${text}` : ""}` }, { type: "image_url", image_url: `data:${bild.typ};base64,${bild.daten.toString("base64")}` }]
-          : text,
-      }],
+      model: MISTRAL_MODEL, temperature: 0, max_tokens: 3000,
+      messages: [{ role: "system", content: anweisung(PERSONEN) }, { role: "user", content: text }],
       response_format: { type: "json_schema", json_schema: { name: "familie", schema: SCHEMA, strict: true } },
     }),
   });
@@ -259,6 +256,54 @@ async function erkennen(text, bild) {
   const verworfen = (Array.isArray(roh?.termine) ? roh.termine.length : 0) - geprueft.termine.length;
   if (verworfen > 0) console.warn(`${verworfen} Termin(e) verworfen, Datum/Uhrzeit von Mistral:`, roh.termine.map((t) => `${t?.datum}/${t?.uhrzeit}`).join(", "));
   return geprueft;
+}
+
+/** Foto → abgeschriebener Text (Schritt 1). Das Foto wird nur weitergereicht, nie gespeichert. */
+async function fotoAbschreiben(bild) {
+  if (!MISTRAL_KEY) throw Object.assign(new Error("Kein Mistral-Schlüssel auf dem Pi"), { status: 503 });
+  if (zuViele()) throw Object.assign(new Error("Zu viele Anfragen – kurz warten"), { status: 429 });
+  if (BILD_MODEL.startsWith("mistral-ocr")) return fotoOcr(bild);
+  const r = await fetch(MISTRAL_URL, {
+    method: "POST",
+    signal: AbortSignal.timeout(60000),
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${MISTRAL_KEY}` },
+    body: JSON.stringify({
+      model: BILD_MODEL, temperature: 0, max_tokens: 1500,
+      messages: [{ role: "system", content: FOTO_ANWEISUNG }, {
+        role: "user",
+        content: [{ type: "text", text: "Schreib ab, was auf diesem Foto steht." }, { type: "image_url", image_url: `data:${bild.typ};base64,${bild.daten.toString("base64")}` }],
+      }],
+    }),
+  });
+  if (!r.ok) {
+    console.error("Mistral (Foto) HTTP", r.status, (await r.text()).slice(0, 300));
+    throw Object.assign(new Error(`Mistral antwortet mit HTTP ${r.status}`), { status: 502 });
+  }
+  const inhalt = (await r.json().catch(() => null))?.choices?.[0]?.message?.content;
+  if (typeof inhalt !== "string") throw Object.assign(new Error("Mistral-Antwort nicht lesbar"), { status: 502 });
+  console.log(`Foto abgeschrieben mit ${BILD_MODEL}: ${inhalt.length} Zeichen`); // nur Länge, nie den Text
+  return inhalt.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, GRENZEN.text);
+}
+
+/** Foto → Text über Mistral OCR (POST /v1/ocr, ein Bild = eine Seite, Text in pages[].markdown). */
+async function fotoOcr(bild) {
+  const r = await fetch(OCR_URL, {
+    method: "POST",
+    signal: AbortSignal.timeout(60000),
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${MISTRAL_KEY}` },
+    body: JSON.stringify({ model: BILD_MODEL, document: { type: "image_url", image_url: `data:${bild.typ};base64,${bild.daten.toString("base64")}` } }),
+  });
+  if (!r.ok) {
+    console.error("Mistral OCR HTTP", r.status, (await r.text()).slice(0, 300));
+    throw Object.assign(new Error(`Mistral OCR antwortet mit HTTP ${r.status}`), { status: 502 });
+  }
+  const seiten = (await r.json().catch(() => null))?.pages;
+  if (!Array.isArray(seiten)) throw Object.assign(new Error("Antwort von Mistral OCR nicht lesbar"), { status: 502 });
+  const text = seiten.map((s) => (typeof s?.markdown === "string" ? s.markdown : "")).join("\n")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "") // Bild-Verweise aus dem Markdown
+    .replace(/^#+\s*/gm, "").replace(/\*\*|__/g, "");
+  console.log(`Foto abgeschrieben mit ${BILD_MODEL}: ${text.length} Zeichen`); // nur Länge, nie den Text
+  return text.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, GRENZEN.text);
 }
 
 /** Sprache → Text über Voxtral. Die Aufnahme wird nur weitergereicht, nie gespeichert. */
@@ -363,8 +408,7 @@ async function api(req, res, url) {
     const bild = await rohKoerper(req, BILD_MAX);
     const typ = bildTyp(bild);
     if (!typ || !BILD_TYPEN.includes(typ)) return json(res, 415, { fehler: "Kein Foto (JPEG, PNG oder WebP)" });
-    const hinweis = String(url.searchParams.get("hinweis") ?? "").trim().slice(0, GRENZEN.text);
-    return json(res, 200, await erkennen(hinweis, { typ, daten: bild }));
+    return json(res, 200, { text: await fotoAbschreiben({ typ, daten: bild }) });
   }
   const k = await koerper(req);
   const von = PERSONEN.includes(k.von) ? k.von : "";

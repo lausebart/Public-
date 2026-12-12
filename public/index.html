@@ -21,13 +21,18 @@
 
 <main>
   <section class="eingabe" id="eingabe">
-    <textarea id="text" rows="2" maxlength="500" placeholder="Sagen oder tippen, z. B. „2 Liter Milch und Zahnarzt Dienstag 15 Uhr“"></textarea>
+    <textarea id="text" rows="2" maxlength="2000" placeholder="Sagen oder tippen, z. B. „2 Liter Milch und Zahnarzt Dienstag 15 Uhr“"></textarea>
     <div class="zeile">
       <button id="mikro" class="mikro" type="button" hidden>🎤 Sprechen</button>
       <button id="foto" type="button">📷 Foto</button>
+      <input id="foto-kamera" type="file" accept="image/*" capture="environment" hidden>
       <input id="foto-datei" type="file" accept="image/*" hidden>
       <span id="tipp" class="tipp">🎤 Mikrofon auf der Tastatur zum Diktieren</span>
       <button id="erkennen" class="haupt" type="button">Erkennen</button>
+    </div>
+    <div id="foto-wahl" class="zeile" hidden>
+      <button id="foto-kamera-knopf" type="button">📸 Kamera</button>
+      <button id="foto-galerie-knopf" type="button">🖼 Galerie</button>
     </div>
     <p id="meldung" class="meldung" hidden></p>
   </section>

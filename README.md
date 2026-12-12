@@ -54,8 +54,13 @@ Bibliotheken, ohne Build-Schritt.
 
 „📷 Foto“ nimmt ein Bild auf oder aus der Galerie: Kochrezept → Zutaten auf die Einkaufsliste,
 Kalenderblatt → alle eingetragenen Termine, Terminkärtchen (z. B. Arzt) → der Termin mit Adresse.
-Die App verkleinert das Bild auf dem Handy, Mistral (Bildverständnis von Mistral Small) liest es, danach kommt die
-übliche Vorschau. Text im Eingabefeld geht als Hinweis mit („für Ben“).
+Die App verkleinert das Bild auf dem Handy. Mistral schreibt es zuerst nur ab; der Text erscheint im Eingabefeld
+(so sieht man, was gelesen wurde), danach läuft das normale Erkennen mit Vorschau. Text, der schon im Feld steht
+(„für Ben“), bleibt als Hinweis davor.
+Welches Modell das Foto liest, stellt `MISTRAL_BILD_MODEL` ein: ein Chat-Modell mit Bildverständnis
+(z. B. `mistral-large-2512`) oder Mistral OCR (`mistral-ocr-latest`, eigener Endpunkt `/v1/ocr`). Erfahrung aus dem
+Test: Gedrucktes und abfotografierte Bildschirme liest OCR sehr gut, eine krakelige Handschrift keines der Modelle –
+dafür gibt es „🎤 Sprechen“.
 
 ## Einige Entscheidungen
 
@@ -93,7 +98,7 @@ Strato und Push sind optional. Alle Einstellungen stehen in `deploy/super.env.be
 - `GET /familie.ics` und `GET /familie-<name>.ics`: die Kalender.
 - `POST /api/sprache`: Audio (webm/mp4/…, höchstens 4 MB) wird zu Text.
 - `POST /api/erkennen {text}`: Vorschlag von Mistral, speichert nichts.
-- `POST /api/foto?hinweis=…`: Foto (JPEG/PNG/WebP, von der App auf höchstens 1540 px verkleinert) → derselbe Vorschlag; das Foto wird nicht gespeichert.
+- `POST /api/foto`: Foto (JPEG/PNG/WebP, von der App auf höchstens 1540 px verkleinert) → abgeschriebener Text; das Foto wird nicht gespeichert.
 - `POST /api/eintraege`: speichern. Dazu `PATCH` und `DELETE /api/<art>/<id>` sowie `POST /api/aufraeumen`.
 - `GET /api/push/schluessel`.
 - `POST /api/push/anmelden`, `abmelden` (Eltern-PIN), `quittung` und `test`.
@@ -104,7 +109,6 @@ Strato und Push sind optional. Alle Einstellungen stehen in `deploy/super.env.be
 - Push auf echten Geräten. Das iPhone kann es nur als Home-Bildschirm-App (iOS ab 16.4).
   Android ohne Google-Dienste vermutlich gar nicht.
 - Wie oft Dæly die ICS-Adressen neu abruft.
-- Wie gut Mistral Handschrift auf Fotos liest.
 
 ## Rechtliches
 

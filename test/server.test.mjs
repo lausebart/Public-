@@ -12,6 +12,7 @@ const HIER = path.dirname(fileURLToPath(import.meta.url));
 let mistralAntwort = { einkauf: [], aufgaben: [], termine: [] };
 let letzteAnfrage = null;
 let letzteSprache = null;
+let letzteOcr = null;
 const pushEingang = [];
 
 const mistral = http.createServer((req, res) => {
@@ -23,14 +24,20 @@ const mistral = http.createServer((req, res) => {
       res.writeHead(req.url === "/push/weg" ? 410 : 201);
       return res.end();
     }
+    if (req.url === "/v1/ocr") {
+      letzteOcr = JSON.parse(b);
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ pages: [{ index: 0, markdown: "# Einkauf\n\n**Käse**\nWurst ![img-0.jpeg](img-0.jpeg)" }], model: "mistral-ocr-4-1" }));
+    }
     if (req.url === "/v1/audio/transcriptions") {
       letzteSprache = { kopf: req.headers, koerper: b };
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify({ text: "  Ich brauche\n26 Bananen. ", language: "de", model: "voxtral-mini-latest" }));
     }
     letzteAnfrage = { kopf: req.headers, koerper: JSON.parse(b) };
+    const foto = Array.isArray(letzteAnfrage.koerper.messages[1]?.content);
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(mistralAntwort) } }] }));
+    res.end(JSON.stringify({ choices: [{ message: { content: foto ? "29.12.26\n\n\n12:30   Zahnarzt" : JSON.stringify(mistralAntwort) } }] }));
   });
 });
 
@@ -227,21 +234,38 @@ test("Eltern-PIN: nach 5 Fehlversuchen gesperrt", async () => {
   assert.equal((await senden("POST", "/api/push/abmelden", { endpoint: "x", pin: "4711" })).status, 429);
 });
 
-test("Foto: JPEG geht als Bild an Mistral, mit Hinweis; anderes wird abgelehnt", async () => {
-  mistralAntwort = { einkauf: [{ artikel: "Mehl", menge: 500, einheit: "g" }], aufgaben: [], termine: [] };
+test("Foto: JPEG geht als Bild an Mistral, zurück kommt der abgeschriebene Text; anderes wird abgelehnt", async () => {
   const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2000, 7)]);
-  const r = await fetch(basis + "/api/foto?hinweis=" + encodeURIComponent("für Lena"), { method: "POST", headers: { "Content-Type": "image/jpeg", "X-Kisros": "1" }, body: jpeg });
+  const r = await fetch(basis + "/api/foto", { method: "POST", headers: { "Content-Type": "image/jpeg", "X-Kisros": "1" }, body: jpeg });
   assert.equal(r.status, 200);
-  assert.deepEqual((await r.json()).einkauf, [{ artikel: "Mehl", menge: 500, einheit: "g" }]);
-  const inhalt = letzteAnfrage.koerper.messages[1].content;
-  assert.equal(inhalt[0].type, "text");
-  assert.match(inhalt[0].text, /für Lena/);
-  assert.equal(inhalt[1].type, "image_url");
-  assert.equal(inhalt[1].image_url, "data:image/jpeg;base64," + jpeg.toString("base64"));
-  assert.match(letzteAnfrage.koerper.messages[0].content, /Kochrezept/);
-  // Gespeichert wird nichts
-  assert.equal((await (await fetch(basis + "/api/stand")).json()).einkauf.some((e) => e.artikel === "Mehl"), false);
+  assert.deepEqual(await r.json(), { text: "29.12.26\n\n12:30 Zahnarzt" });
+  const k = letzteAnfrage.koerper;
+  assert.match(k.messages[0].content, /wörtlich ab/);
+  assert.equal(k.response_format, undefined);
+  assert.equal(k.messages[1].content[1].type, "image_url");
+  assert.equal(k.messages[1].content[1].image_url, "data:image/jpeg;base64," + jpeg.toString("base64"));
   // Kein Bild (auch wenn der Kopf es behauptet) → 415; ohne X-Kisros → 403
   assert.equal((await fetch(basis + "/api/foto", { method: "POST", headers: { "Content-Type": "image/jpeg", "X-Kisros": "1" }, body: "<svg>nein</svg>" })).status, 415);
   assert.equal((await fetch(basis + "/api/foto", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpeg })).status, 403);
+});
+
+test("Foto über Mistral OCR, wenn MISTRAL_BILD_MODEL ein OCR-Modell ist", async () => {
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const d2 = fs.mkdtempSync(path.join(os.tmpdir(), "kisros-ocr-"));
+  const m = `http://127.0.0.1:${mistral.address().port}`;
+  const zweiter = spawn(process.execPath, [path.join(HIER, "..", "server.mjs")], {
+    env: { ...process.env, PORT: String(port), STATE_DIRECTORY: d2, PERSONEN: "Max", MISTRAL_API_KEY: "k", MISTRAL_BILD_MODEL: "mistral-ocr-latest", MISTRAL_OCR_URL: m + "/v1/ocr", MISTRAL_URL: m + "/v1/chat/completions", STRATO_SFTP_URL: "" },
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  try {
+    await new Promise((ok) => zweiter.stdout.once("data", ok));
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 1)]);
+    const r = await fetch(`http://127.0.0.1:${port}/api/foto`, { method: "POST", headers: { "Content-Type": "image/jpeg", "X-Kisros": "1" }, body: jpeg });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { text: "Einkauf\n\nKäse\nWurst" });
+    assert.deepEqual(letzteOcr, { model: "mistral-ocr-latest", document: { type: "image_url", image_url: "data:image/jpeg;base64," + jpeg.toString("base64") } });
+  } finally {
+    zweiter.kill();
+    fs.rmSync(d2, { recursive: true, force: true });
+  }
 });

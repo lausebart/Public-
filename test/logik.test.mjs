@@ -114,3 +114,7 @@ test("alteTermineEntfernen: älter als 3 Monate fällt weg, Grenze und Zukunft b
   // Berliner Datum zählt: 31.12. 23:30 UTC ist in Berlin schon der 1.1.
   assert.deepEqual(alteTermineEntfernen([{ datum: "2026-09-30" }, { datum: "2026-10-01" }], new Date("2026-12-31T23:30:00Z")).map((x) => x.datum), ["2026-10-01"]);
 });
+
+test("pruefeTermin: TT.MM.JJ mit zweistelligem Jahr", () => {
+  assert.equal(pruefeTermin({ titel: "Zahnarzt", datum: "29.12.26", uhrzeit: "12:30" }, []).datum, "2026-12-29");
+});

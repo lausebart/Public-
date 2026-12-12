@@ -330,6 +330,7 @@
 
   // ---------- Foto: verkleinern → Pi → Mistral → Vorschau ----------
 
+  let fotoText = ""; // zuletzt ins Feld geschriebener Fototext (wird beim nächsten Foto ersetzt, nicht angehängt)
   const FOTO_SEITE = 1540; // mehr nutzt Mistral nicht (docs.mistral.ai/capabilities/vision)
 
   async function fotoVerkleinern(datei) {
@@ -350,17 +351,23 @@
     meldung("");
     try {
       const jpeg = await fotoVerkleinern(datei);
-      const hinweis = $("text").value.trim();
-      const r = await fetch(`api/foto${hinweis ? `?hinweis=${encodeURIComponent(hinweis)}` : ""}`, { method: "POST", headers: { "Content-Type": "image/jpeg", "X-Kisros": "1" }, body: jpeg });
+      const r = await fetch("api/foto", { method: "POST", headers: { "Content-Type": "image/jpeg", "X-Kisros": "1" }, body: jpeg });
       const daten = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(daten.fehler || `Fehler ${r.status}`);
-      vorschauSetzen(daten, "Auf dem Foto nichts erkannt – näher ran oder heller?");
+      if (!daten.text) throw new Error("kein Text gefunden – näher ran oder heller?");
+      // Wie beim Sprechen: Gelesenes ins Feld (ein Hinweis wie „für Ben“ bleibt davor), dann erkennen.
+      const feld = $("text").value.trim();
+      const hinweis = feld === fotoText ? "" : feld;
+      fotoText = (hinweis ? hinweis + "\n" : "") + daten.text;
+      $("text").value = fotoText;
+      $("text").rows = Math.min(8, Math.max(2, fotoText.split("\n").length));
+      knopf.textContent = "📷 Foto";
+      await erkennen();
     } catch (e) {
       vorschauSetzen(null, `Foto: ${e.message}`);
     } finally {
       knopf.disabled = false;
       knopf.textContent = "📷 Foto";
-      $("foto-datei").value = "";
     }
   }
 
@@ -507,8 +514,13 @@
     $("tipp").hidden = true;
     $("mikro").addEventListener("click", sprechen);
   }
-  $("foto").addEventListener("click", () => $("foto-datei").click());
-  $("foto-datei").addEventListener("change", (ev) => { const d = ev.target.files?.[0]; if (d) fotoErkennen(d); });
+  // Kamera und Galerie getrennt: Androids Fotoauswahl bietet ohne „capture“ oft keine Kamera an.
+  $("foto").addEventListener("click", () => { $("foto-wahl").hidden = !$("foto-wahl").hidden; });
+  $("foto-kamera-knopf").addEventListener("click", () => { $("foto-wahl").hidden = true; $("foto-kamera").click(); });
+  $("foto-galerie-knopf").addEventListener("click", () => { $("foto-wahl").hidden = true; $("foto-datei").click(); });
+  for (const id of ["foto-kamera", "foto-datei"]) {
+    $(id).addEventListener("change", (ev) => { const d = ev.target.files?.[0]; ev.target.value = ""; if (d) fotoErkennen(d); });
+  }
   $("uebernehmen").addEventListener("click", uebernehmen);
   $("verwerfen").addEventListener("click", () => { vorschau = null; $("vorschau").hidden = true; $("text").value = ""; meldung(""); });
   $("ich").addEventListener("click", werZeigen);
