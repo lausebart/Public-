@@ -1,0 +1,23 @@
+[Unit]
+Description=Kisros Super-App (Einkauf, Aufgaben, Termine)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Schlüssel und Namen nur in diesen Dateien (root, Rechte 600, nie ins Git):
+#   /etc/kisros/mistral.env  MISTRAL_API_KEY=…
+#   /etc/kisros/super.env    PERSONEN=…, später STRATO_SFTP_URL, STRATO_SFTP_PASS, STRATO_HOSTKEY_SHA256
+EnvironmentFile=/etc/kisros/mistral.env
+EnvironmentFile=-/etc/kisros/super.env
+Environment=PORT=5177 HOST=127.0.0.1
+ExecStart=/usr/bin/node /opt/kisros-super/server.mjs
+DynamicUser=yes
+StateDirectory=kisros-super
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

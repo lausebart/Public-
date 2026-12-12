@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090a0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Kisros">
+<title>Kisros</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="kopf">
+  <h1>Kisros</h1>
+  <button id="ich" class="ich" type="button" title="Person wechseln"></button>
+</header>
+
+<main>
+  <section class="eingabe" id="eingabe">
+    <textarea id="text" rows="2" maxlength="500" placeholder="Sagen oder tippen, z. B. „2 Liter Milch und Zahnarzt Dienstag 15 Uhr“"></textarea>
+    <div class="zeile">
+      <button id="mikro" class="mikro" type="button" hidden>🎤 Sprechen</button>
+      <button id="foto" type="button">📷 Foto</button>
+      <input id="foto-datei" type="file" accept="image/*" hidden>
+      <span id="tipp" class="tipp">🎤 Mikrofon auf der Tastatur zum Diktieren</span>
+      <button id="erkennen" class="haupt" type="button">Erkennen</button>
+    </div>
+    <p id="meldung" class="meldung" hidden></p>
+  </section>
+
+  <section id="vorschau" class="vorschau" hidden>
+    <h2>Verstanden – stimmt das?</h2>
+    <div id="vorschau-liste"></div>
+    <div class="zeile">
+      <button id="verwerfen" type="button">Verwerfen</button>
+      <button id="uebernehmen" class="haupt" type="button">Übernehmen</button>
+    </div>
+  </section>
+
+  <nav class="reiter" id="reiter">
+    <button type="button" data-reiter="einkauf" class="an">Einkauf <span></span></button>
+    <button type="button" data-reiter="aufgaben">Aufgaben <span></span></button>
+    <button type="button" data-reiter="termine">Termine <span></span></button>
+  </nav>
+
+  <section id="liste" class="liste"></section>
+  <div id="push" class="push" hidden>
+    <span id="push-text"></span>
+    <span class="push-knoepfe">
+      <button id="push-an" type="button">🔔 Einschalten</button>
+      <button id="push-test" type="button" hidden>Test</button>
+      <button id="push-aus" type="button" hidden>Aus</button>
+    </span>
+  </div>
+  <div id="push-status" class="push-status" hidden></div>
+  <p id="fuss" class="fuss"></p>
+</main>
+
+<div id="wer" class="wer" hidden>
+  <div class="wer-karte">
+    <h2>Wer bist du?</h2>
+    <div id="wer-liste"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

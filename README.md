@@ -1,0 +1,111 @@
+# Kisros Super-App
+
+Ein privates Familienprojekt. Die Familie teilt sich damit Einkaufsliste, Aufgaben und Termine
+und kann alles einfach **einsprechen**. Die Termine landen automatisch auf dem
+**Dæly-Wandkalender**, jede Person in ihrem eigenen Kalender.
+
+Gebaut als Bastelprojekt mit Claude (Anthropic) als Programmierhilfe. Etwa 1 350 Zeilen, ohne
+Bibliotheken, ohne Build-Schritt.
+
+## Was man damit macht
+
+1. Am Handy die App öffnen. Sie ist eine Web-App, auf dem Startbildschirm wie eine echte App.
+2. Einsprechen, zum Beispiel: *„Milch und Eier, Ben Zimmer aufräumen, 26.12. Party bei Friedrich 13 Uhr“*.
+3. Die App zeigt eine **Vorschau**:
+   - 🛒 Milch, Eier
+   - ✅ Zimmer aufräumen (für Ben)
+   - 📅 26.12., 13:00, Party bei Friedrich
+4. Ein Tipp auf **„Übernehmen“** speichert alles. Die Vorschau ist Pflicht, weil Termine falsch
+   verstanden werden können („nächsten Donnerstag“).
+5. Neue Termine erscheinen kurz danach auf dem Dæly-Kalender. Wer eine Aufgabe oder einen Termin
+   bekommt, erhält eine Push-Mitteilung auf dem eigenen Handy.
+
+## Wie es zusammenhängt
+
+```
+ Handy (Web-App)                      Raspberry Pi (Node, im Tailnet)               außen
+ ───────────────                      ───────────────────────────────               ─────
+ 🎤 Aufnahme ─────── /api/sprache ──▶ Voxtral (Mistral) ── Text ──┐
+ Text / Diktat ───── /api/erkennen ─▶ Mistral Small, JSON-Schema ─┴▶ Vorschau zurück
+ „Übernehmen“ ────── /api/eintraege ▶ prüfen → stand.json
+                                       ├─ Termine → familie.ics + familie-<name>.ics ─ SFTP ─▶ Webspace ◀── Dæly abonniert per URL
+                                       └─ Aufgabe/Termin „für X“ → Web Push ─────────────────▶ Google FCM / Apple Push ─▶ Handy von X
+```
+
+- **Kein Konto, keine Cloud-Datenbank.** Der Dienst läuft auf einem Raspberry Pi zu Hause.
+  Erreichbar ist er nur über das private VPN (Tailscale), nicht aus dem offenen Internet.
+- **Mistral** (EU-Anbieter, bezahlte API) bekommt nur den Text, den man erkennen lässt, und die
+  Vornamen für das Feld „für wen“. Die Aufnahme wird nicht gespeichert.
+- **Dæly** bekommt nur fertige ICS-Dateien über eine Adresse auf dem eigenen Webspace.
+  Dæly ordnet jedes Abo einem Gesicht zu.
+
+## Die Teile
+
+| Datei | Aufgabe |
+|---|---|
+| `server.mjs` | HTTP-Dienst (Node ≥ 18, nur eingebaute Module): liefert die App aus, speichert, fragt Mistral, schreibt und lädt ICS hoch, verschickt Push |
+| `lib/logik.mjs` | Anweisung und JSON-Schema für Mistral; **Prüfung jeder Antwort** (Mistral-Ausgaben gelten als ungeprüfte Eingabe); Datum/Uhrzeit vereinheitlichen; ICS nach RFC 5545 erzeugen; Aufteilen auf Personen |
+| `lib/push.mjs` | Web Push ohne Bibliothek: Verschlüsselung nach RFC 8291 (aes128gcm), VAPID nach RFC 8292; erlaubt nur Google- und Apple-Push-Adressen |
+| `public/` | Oberfläche: HTML, CSS, JS ohne Framework; `sw.js` zeigt die Mitteilung und meldet den Empfang zurück |
+| `deploy/` | systemd-Dienst (DynamicUser, eigener Datenordner), Installationsskript, Vorlage für die Umgebungsdatei |
+| `test/` | `npm test`, 27 Tests mit nachgebautem Mistral und Push-Dienst; der Testvektor aus RFC 8291, Anhang A, wird Byte für Byte erreicht |
+
+## Fotos
+
+„📷 Foto“ nimmt ein Bild auf oder aus der Galerie: Kochrezept → Zutaten auf die Einkaufsliste,
+Kalenderblatt → alle eingetragenen Termine, Terminkärtchen (z. B. Arzt) → der Termin mit Adresse.
+Die App verkleinert das Bild auf dem Handy, Mistral (Bildverständnis von Mistral Small) liest es, danach kommt die
+übliche Vorschau. Text im Eingabefeld geht als Hinweis mit („für Ben“).
+
+## Einige Entscheidungen
+
+- **Web-App statt Android-App:** In der Familie gibt es Android und iPhone. Eine Web-App
+  vom Pi läuft auf beiden ohne App Store.
+- **Spracherkennung über Mistral Voxtral:** Mit Diktieren über die Handytastatur ging es auch,
+  aber nicht jede Tastatur hat ein Mikrofon.
+- **Für den Kalender ICS statt einer Schnittstelle:** Dæly kann ICS-Adressen abonnieren.
+  Pro Person gibt es eine Datei (`familie-<name>.ics`) und eine Datei für alle (`familie.ics`).
+  Dæly zeigt die `PRODID` als Kalendernamen.
+  Hochgeladen wird per SFTP mit festgelegtem Host-Schlüssel. Das Passwort geht über stdin an curl,
+  nie über die Kommandozeile.
+- **Push für Aufgaben:** Die Mitteilung geht an die Person im Feld „für“, nicht an den, der den
+  Eintrag anlegt.
+  Abschalten in der App und das Umstellen eines Handys auf eine andere Person brauchen eine
+  **Eltern-PIN**. Kinder können Mitteilungen in den Systemeinstellungen trotzdem abschalten.
+  Deshalb gibt es eine **Empfangsbestätigung**: Die App zeigt je Person „zuletzt angekommen“,
+  „nicht bestätigt“ oder „am Handy abgeschaltet“.
+- **Schreibschutz gegen fremde Webseiten:** Schreibende Anfragen brauchen den Kopf `X-Kisros: 1`.
+  Eine fremde Webseite kann ihn ohne CORS-Freigabe nicht setzen.
+
+## Ausprobieren
+
+```sh
+npm test                                   # Tests, kein Netz nötig
+PERSONEN="Anna,Ben" MISTRAL_API_KEY=… node server.mjs   # dann http://127.0.0.1:5177
+```
+
+Ohne Mistral-Schlüssel läuft die App auch, nur das Erkennen und Sprechen geht dann nicht.
+Strato und Push sind optional. Alle Einstellungen stehen in `deploy/super.env.beispiel`.
+
+## Schnittstelle (kurz)
+
+- `GET /api/stand`: alles, mit ETag.
+- `GET /familie.ics` und `GET /familie-<name>.ics`: die Kalender.
+- `POST /api/sprache`: Audio (webm/mp4/…, höchstens 4 MB) wird zu Text.
+- `POST /api/erkennen {text}`: Vorschlag von Mistral, speichert nichts.
+- `POST /api/foto?hinweis=…`: Foto (JPEG/PNG/WebP, von der App auf höchstens 1540 px verkleinert) → derselbe Vorschlag; das Foto wird nicht gespeichert.
+- `POST /api/eintraege`: speichern. Dazu `PATCH` und `DELETE /api/<art>/<id>` sowie `POST /api/aufraeumen`.
+- `GET /api/push/schluessel`.
+- `POST /api/push/anmelden`, `abmelden` (Eltern-PIN), `quittung` und `test`.
+
+## Was noch ungeprüft ist
+
+- Ob Voxtral die Aufnahmeformate aller Handys annimmt (Android webm/opus, iPhone mp4).
+- Push auf echten Geräten. Das iPhone kann es nur als Home-Bildschirm-App (iOS ab 16.4).
+  Android ohne Google-Dienste vermutlich gar nicht.
+- Wie oft Dæly die ICS-Adressen neu abruft.
+- Wie gut Mistral Handschrift auf Fotos liest.
+
+## Rechtliches
+
+Kein Open-Source-Lizenztext: Ansehen und Austauschen gerne, Übernehmen bitte nach Rückfrage.

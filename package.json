@@ -1,0 +1,11 @@
+{
+  "name": "kisros-super",
+  "private": true,
+  "type": "module",
+  "description": "Kisros Super-App: Einkauf, Aufgaben und Termine der Familie, Dienst auf dem Pi",
+  "scripts": {
+    "test": "node --test test/logik.test.mjs test/server.test.mjs test/push.test.mjs",
+    "start": "node server.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

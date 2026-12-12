@@ -1,0 +1,3 @@
+daten/
+node_modules/
+*.env
