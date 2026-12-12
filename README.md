@@ -87,6 +87,29 @@ dafür gibt es „🎤 Sprechen“.
 - **Schreibschutz gegen fremde Webseiten:** Schreibende Anfragen brauchen den Kopf `X-Kisros: 1`.
   Eine fremde Webseite kann ihn ohne CORS-Freigabe nicht setzen.
 
+## Hinweis für App-Entwickler: Push ohne Google (z. B. GrapheneOS)
+
+Warum es hier zwei Wege für Mitteilungen gibt – vielleicht nützlich für Apps, die Push einbauen:
+
+- **Das Problem:** Push auf Android läuft fast immer über Googles Firebase Cloud Messaging (FCM). Auch Web Push in
+  Chrome-basierten Browsern geht über `fcm.googleapis.com`. Ohne Google Play-Dienste kommt nichts an. Das betrifft
+  zum Beispiel GrapheneOS-Nutzer, die die (optionalen) Play-Dienste nicht installieren – so wie hier. Ausprobiert:
+  Web Push kam auf einem Pixel mit GrapheneOS ohne Play-Dienste nicht an.
+- **Eine eigene Verbindung in einer Web-App geht nicht:** Ein WebSocket lebt nur, solange die Seite offen ist;
+  Android beendet ihn im Hintergrund.
+- **Was hier funktioniert:** ein eigener ntfy-Server (auf dem Pi) und die ntfy-App aus F-Droid. Deren F-Droid-Fassung
+  enthält kein Firebase und hält selbst eine Dauerverbindung, sichtbar als ständige Benachrichtigung
+  ([ntfy-Doku](https://docs.ntfy.sh/subscribe/phone)). Der Server schickt einfach ein `POST` mit JSON.
+  Auf dem Pixel mit GrapheneOS getestet: kommt an.
+- **Für native Android-Apps gibt es dafür einen offenen Standard: UnifiedPush.** Die App meldet sich bei einem
+  „Distributor“ auf dem Handy an (z. B. der ntfy-App), der die Verbindung zum Push-Server hält und die App weckt,
+  wenn etwas ankommt ([F-Droid über UnifiedPush](https://f-droid.org/de/2022/12/18/unifiedpush.html),
+  [5 Jahre UnifiedPush](https://f-droid.org/is/2026/01/08/unifiedpush-5-years.html)). Nextcloud Talk nutzt das zum
+  Beispiel ([Nextcloud-Anleitung](https://nextcloud.com/blog/unifiedpush-android-nextcloud-talk/)). Üblich ist:
+  FCM, wenn Google-Dienste da sind, sonst UnifiedPush.
+- **Grenze:** Ohne Google gibt es keine gemeinsame Verbindung für alle Apps; jede Lösung braucht eine App im
+  Hintergrund. Der ntfy-Entwickler misst dafür 0–1 % Akku in 17 Stunden ([ntfy-FAQ](https://docs.ntfy.sh/faq/)).
+
 ## Ausprobieren
 
 ```sh
