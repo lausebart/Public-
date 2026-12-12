@@ -53,7 +53,7 @@ const ELTERN_PIN = process.env.ELTERN_PIN || "";
 const PUSH_TEST_URL = process.env.PUSH_TEST_URL || ""; // nur für Tests: nachgebauter Push-Dienst
 const ARTEN = { einkauf: pruefeEinkauf, aufgaben: pruefeAufgabe, termine: pruefeTermin };
 
-/** "Kai=kanal-x, Isa=kanal-y" → { Kai: "kanal-x" }; nur bekannte Personen, nur sichere Kanalnamen. */
+/** "Anna=kanal-x, Ben=kanal-y" → { Anna: "kanal-x" }; nur bekannte Personen, nur sichere Kanalnamen. */
 function ntfyKanaele(roh) {
   const karte = {};
   for (const teil of roh.split(",")) {
