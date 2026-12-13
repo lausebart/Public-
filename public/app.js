@@ -14,6 +14,12 @@
   let filter = merken("kisros-filter") || "meine"; // Termine: "meine", "alle" oder ein Name
   let alleZeigen = false; // Termine nach den nächsten 4 Wochen aufgeklappt
   const WOCHEN = 4;
+  // Farbe je Handy (nur im Browser gemerkt). Werte und Aussehen in style.css ([data-farbe]).
+  const FARBEN = { orange: "Orange", blau: "Blau", violett: "Violett", mint: "Mint", rose: "Rosé" };
+  function farbeSetzen(f) {
+    document.documentElement.dataset.farbe = FARBEN[f] ? f : "orange";
+  }
+  farbeSetzen(merken("kisros-farbe"));
 
   function merken(k, v) {
     try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch { return ""; }
@@ -505,7 +511,24 @@
     $("fuss").textContent = [fehler, erk, kal, zuletzt && !fehler ? `Stand ${zuletzt.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ");
   }
 
+  /** Farbkreise; beim ersten Mal (erstes = true) eigener Schritt nach der Personenwahl. */
+  function farbenZeigen(erstes) {
+    const jetzt = document.documentElement.dataset.farbe;
+    $("farben").replaceChildren(...Object.entries(FARBEN).map(([f, name]) =>
+      h("button", { type: "button", class: `farbe${f === jetzt ? " an" : ""}`, "data-wert": f, "aria-label": name, title: name,
+        on: { click: () => {
+          merken("kisros-farbe", f);
+          farbeSetzen(f);
+          if (erstes) { $("wer").hidden = true; zeigen(); pushZeigen(); } else farbenZeigen(false);
+        } } })));
+    $("farben").hidden = false;
+    $("farben-titel").textContent = erstes ? "Ändern kannst du sie später über deinen Buchstaben oben rechts." : "Farbe";
+  }
+
   function werZeigen() {
+    $("wer-titel").textContent = "Wer bist du?";
+    $("wer-liste").hidden = false;
+    farbenZeigen(false);
     const liste = $("wer-liste");
     liste.replaceChildren(...(stand?.personen.length ? stand.personen : ["Ich"]).map((p) =>
       h("button", { type: "button", text: p, on: { click: async () => {
@@ -522,6 +545,12 @@
           }
         }
         ich = merken("kisros-ich", p);
+        if (!merken("kisros-farbe")) {
+          // Erstes Mal auf diesem Handy: Farbe aussuchen lassen (vorgewählt Orange).
+          $("wer-titel").textContent = `Hallo ${p}! Welche Farbe magst du?`;
+          $("wer-liste").hidden = true;
+          return farbenZeigen(true);
+        }
         $("wer").hidden = true;
         zeigen();
         pushZeigen();
@@ -555,6 +584,8 @@
   $("uebernehmen").addEventListener("click", uebernehmen);
   $("verwerfen").addEventListener("click", () => { vorschau = null; $("vorschau").hidden = true; $("text").value = ""; meldung(""); });
   $("ich").addEventListener("click", werZeigen);
+  // Tippen neben das Fenster schließt es – aber nur, wenn schon eine Person gewählt ist.
+  $("wer").addEventListener("click", (ev) => { if (ev.target === $("wer") && ich && $("wer-liste").hidden === false) $("wer").hidden = true; });
   $("reiter").addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
