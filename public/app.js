@@ -62,7 +62,19 @@
     m.hidden = !text;
     m.textContent = text || "";
     m.classList.toggle("gut", gut);
+    if (text && !gut) protokollieren(text);
   }
+
+  /** Fehler, die nur im Browser sichtbar sind, ins Protokoll auf dem Pi (nur die Meldung, nie Eingaben). */
+  let gemeldet = "";
+  function protokollieren(text) {
+    if (text === gemeldet) return; // dieselbe Meldung nicht im Sekundentakt
+    gemeldet = text;
+    const app = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+    fetch("api/protokoll", { method: "POST", headers: { "Content-Type": "application/json", "X-Kisros": "1" }, body: JSON.stringify({ von: ich, text: String(text).slice(0, 300), app }) }).catch(() => {});
+  }
+  window.addEventListener("error", (ev) => protokollieren(`Skriptfehler: ${ev.message} (${String(ev.filename || "").split("/").pop()}:${ev.lineno})`));
+  window.addEventListener("unhandledrejection", (ev) => protokollieren(`Unbehandelt: ${ev.reason?.message || ev.reason}`));
 
   // ---------- Netz ----------
 
@@ -76,7 +88,7 @@
       stand = await r.json();
       zeigen();
     } catch {
-      fussZeigen("Keine Verbindung zum Pi – ist Tailscale an?");
+      fussZeigen("Keine Verbindung zum Pi – ist Tailscale an?"); // nicht melden: der Pi ist ja nicht erreichbar
     }
   }
 
@@ -181,8 +193,17 @@
     return sw ? sw.pushManager.getSubscription() : null;
   }
 
+  /** Mitteilungs-Zeile: auf der Hauptseite nur, wenn man etwas tun muss (einschalten, gesperrt), sonst im Profil. */
   async function pushZeigen() {
+    await pushZeileZeigen();
     const box = $("push");
+    const handeln = !box.hidden && (!$("push-an").hidden || box.dataset.gesperrt === "1");
+    (handeln ? $("push-haupt") : $("push-profil")).append(box);
+  }
+
+  async function pushZeileZeigen() {
+    const box = $("push");
+    box.dataset.gesperrt = "";
     if (!ich || !stand?.personen.includes(ich)) { box.hidden = true; return; }
     box.hidden = false;
     const an = $("push-an"), test = $("push-test"), aus = $("push-aus");
@@ -190,7 +211,7 @@
     const webAbo = pushMoeglich && sw ? await pushAbo() : null;
     if (ntfy && !webAbo) {
       // Handy ohne Google-Dienste: Mitteilungen kommen über die ntfy-App (Kanal steht auf dem Pi).
-      $("push-text").textContent = `🔔 Mitteilungen für ${ich} über die ntfy-App`;
+      $("push-text").textContent = `Kommen über die ntfy-App`;
       an.hidden = aus.hidden = true;
       test.hidden = false;
       return;
@@ -206,10 +227,11 @@
     const erlaubt = Notification.permission;
     if (erlaubt === "denied") {
       $("push-text").textContent = "🔔 Mitteilungen sind im Browser gesperrt – in den Einstellungen der Seite erlauben.";
+      box.dataset.gesperrt = "1";
       an.hidden = test.hidden = aus.hidden = true;
       return;
     }
-    $("push-text").textContent = abo ? `🔔 Mitteilungen für ${ich} an` : `🔔 Mitteilungen für ${ich}: aus`;
+    $("push-text").textContent = abo ? "An" : "🔔 Mitteilungen sind aus – einschalten, damit du Aufgaben und Termine mitbekommst.";
     an.hidden = Boolean(abo);
     test.hidden = aus.hidden = !abo;
   }
@@ -254,21 +276,54 @@
     return new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   }
 
-  /** Für alle sichtbar: kommt bei wem was an? */
+  /** Darf diese Person Warnungen sehen? (WARNUNG_AN auf dem Pi; leer = alle) */
+  function warnungenFuerMich() {
+    return Boolean(ich && stand?.warnungAn?.includes(ich));
+  }
+
+  /** Probleme je Person aus der Übersicht des Pi; leer, wenn alles läuft. */
+  function pushProbleme() {
+    const aus = [];
+    for (const p of stand?.push || []) {
+      if (p.ntfy && p.ntfyFehler && p.ntfyFehler > p.ntfyGesendet) aus.push({ person: p.person, text: `ntfy-Mitteilung an ${p.person} ging nicht raus (${zeitKurz(p.ntfyFehler)})` });
+      if (!p.geraete && p.weg && !p.ntfy) aus.push({ person: p.person, text: `${p.person} hat Mitteilungen am Handy abgeschaltet (${zeitKurz(p.weg)})` });
+      else if (p.geraete && p.gesendet && !(p.bestaetigt >= p.gesendet) && Date.now() - new Date(p.gesendet) > 120000) {
+        aus.push({ person: p.person, text: `${p.person} bekommt nichts – letzte Mitteilung (${zeitKurz(p.gesendet)}) kam nicht an` });
+      }
+    }
+    return aus;
+  }
+
+  /** Rote Hinweise auf der Hauptseite – nur im Problemfall und nur für WARNUNG_AN. */
+  function warnungenZeigen() {
+    const liste = [];
+    if (warnungenFuerMich()) {
+      liste.push(...pushProbleme());
+      const k = stand?.kalender;
+      if (k?.stand === "fehler") liste.push({ person: "", text: `Kalender-Übertragung zu Dæly fehlgeschlagen (${k.meldung})` });
+      if (stand && !stand.erkennung) liste.push({ person: "", text: "Erkennung aus: kein Mistral-Schlüssel auf dem Pi" });
+    }
+    $("warnungen").replaceChildren(...liste.map((w) => h("button", { type: "button", class: "warnung-karte", on: { click: werZeigen } },
+      h("span", { class: "w-ava", text: w.person ? w.person.slice(0, 1).toUpperCase() : "!" }), h("span", { text: w.text }))));
+    $("ich").classList.toggle("warnt", liste.length > 0);
+  }
+
+  /** Im Profil (nur WARNUNG_AN): Stand aller Personen in je einer Zeile. */
   function pushStatusZeigen() {
     const box = $("push-status");
-    const liste = (stand?.push || []).filter((p) => p.geraete || p.weg || p.ntfy);
+    const liste = warnungenFuerMich() ? (stand?.push || []).filter((p) => p.geraete || p.weg || p.ntfy) : [];
     box.hidden = !liste.length;
+    const probleme = new Set(pushProbleme().map((w) => w.person));
     box.replaceChildren(...liste.map((p) => {
-      let text, warn = false;
-      const ntfy = !p.ntfy ? "" : p.ntfyFehler > p.ntfyGesendet ? ` · ⚠ ntfy-Fehler ${zeitKurz(p.ntfyFehler)}` : p.ntfyGesendet ? ` · ntfy zuletzt gesendet ${zeitKurz(p.ntfyGesendet)}` : " · über ntfy";
-      if (!p.geraete && p.ntfy) { if (p.ntfyFehler > p.ntfyGesendet) warn = true; return h("div", { class: warn ? "warn" : "", text: `🔔 ${p.person}: an${ntfy}` }); }
-      if (!p.geraete) { text = `aus – am Handy abgeschaltet (${zeitKurz(p.weg)})`; warn = true; }
+      let text;
+      if (!p.geraete && p.ntfy) text = p.ntfyGesendet ? `über ntfy · zuletzt gesendet ${zeitKurz(p.ntfyGesendet)}` : "über ntfy";
+      else if (!p.geraete) text = `abgeschaltet (${zeitKurz(p.weg)})`;
       else if (!p.gesendet) text = "an";
-      else if (p.bestaetigt >= p.gesendet) text = `an · zuletzt angekommen ${zeitKurz(p.bestaetigt)}`;
-      else if (Date.now() - new Date(p.gesendet) > 120000) { text = `an · ⚠ letzte Mitteilung (${zeitKurz(p.gesendet)}) nicht bestätigt`; warn = true; }
-      else text = `an · gerade gesendet`;
-      return h("div", { class: warn ? "warn" : "", text: `🔔 ${p.person}: ${text}${ntfy}` });
+      else if (p.bestaetigt >= p.gesendet) text = `zuletzt angekommen ${zeitKurz(p.bestaetigt)}`;
+      else if (probleme.has(p.person)) text = `nicht bestätigt (${zeitKurz(p.gesendet)})`;
+      else text = "gerade gesendet";
+      return h("div", { class: `p-zeile${probleme.has(p.person) ? " warn" : ""}` },
+        h("span", { class: "w-ava", text: p.person.slice(0, 1).toUpperCase() }), h("span", { text: p.person }), h("small", { text }));
     }));
   }
 
@@ -502,16 +557,18 @@
       }
     }
     fussZeigen();
+    warnungenZeigen();
     pushStatusZeigen();
     if ($("push").hidden) pushZeigen();
   }
 
+  /** Hauptseite: nur Verbindungsfehler. Profil: Kalender und Stand. */
   function fussZeigen(fehler) {
+    $("fuss").hidden = !fehler;
+    $("fuss").textContent = fehler || "";
     const k = stand?.kalender;
-    const zeit = (iso) => new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-    const kal = !k ? "" : k.stand === "ok" ? `Kalender an Dæly übertragen: ${zeit(k.zeit)}` : k.stand === "fehler" ? `Kalender-Übertragung fehlgeschlagen (${k.meldung})` : k.stand === "wartet" ? "Kalender wird gleich übertragen" : "Kalender-Übertragung zu Strato ist aus";
-    const erk = stand && !stand.erkennung ? "Erkennung aus: kein Mistral-Schlüssel auf dem Pi." : "";
-    $("fuss").textContent = [fehler, erk, kal, zuletzt && !fehler ? `Stand ${zuletzt.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ");
+    const kal = !k ? "" : k.stand === "ok" ? `Kalender an Dæly: ${zeitKurz(k.zeit)}` : k.stand === "fehler" ? `Kalender-Übertragung fehlgeschlagen (${k.meldung})` : k.stand === "wartet" ? "Kalender wird gleich übertragen" : "Kalender-Übertragung aus";
+    $("info").textContent = [kal, zuletzt ? `Stand ${zuletzt.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ");
   }
 
   /** Farbkreise; beim ersten Mal (erstes = true) eigener Schritt nach der Personenwahl. */
@@ -531,6 +588,7 @@
   function werZeigen() {
     $("wer-titel").textContent = "Wer bist du?";
     $("wer-liste").hidden = false;
+    $("profil").hidden = !ich;
     farbenZeigen(false);
     const liste = $("wer-liste");
     liste.replaceChildren(...(stand?.personen.length ? stand.personen : ["Ich"]).map((p) =>
@@ -552,6 +610,7 @@
           // Erstes Mal auf diesem Handy: Farbe aussuchen lassen (vorgewählt Orange).
           $("wer-titel").textContent = `Hallo ${p}! Welche Farbe magst du?`;
           $("wer-liste").hidden = true;
+          $("profil").hidden = true;
           return farbenZeigen(true);
         }
         $("wer").hidden = true;

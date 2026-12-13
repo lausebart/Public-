@@ -47,6 +47,9 @@
     </div>
   </section>
 
+  <div id="warnungen" class="warnungen"></div>
+  <div id="push-haupt"></div>
+
   <nav class="reiter" id="reiter">
     <button type="button" data-reiter="einkauf" class="an" aria-label="Einkauf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2l2 10h10l2-7H7"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><span></span></button>
     <button type="button" data-reiter="aufgaben" aria-label="Aufgaben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span></span></button>
@@ -59,16 +62,7 @@
   <div class="ueberschrift"><h2 id="liste-titel"></h2><span id="liste-zahl"></span></div>
 
   <section id="liste" class="liste"></section>
-  <div id="push" class="push" hidden>
-    <span id="push-text"></span>
-    <span class="push-knoepfe">
-      <button id="push-an" type="button">Einschalten</button>
-      <button id="push-test" type="button" hidden>Test</button>
-      <button id="push-aus" type="button" hidden>Aus</button>
-    </span>
-  </div>
-  <div id="push-status" class="push-status" hidden></div>
-  <p id="fuss" class="fuss"></p>
+  <p id="fuss" class="fuss" hidden></p>
 </main>
 
 <div id="wer" class="wer" hidden>
@@ -77,6 +71,21 @@
     <div id="wer-liste"></div>
     <p id="farben-titel" class="farben-titel">Farbe</p>
     <div id="farben" class="farben" aria-label="Farbe"></div>
+    <div id="profil" class="profil" hidden>
+      <p class="farben-titel">Mitteilungen</p>
+      <div id="push-profil">
+        <div id="push" class="push" hidden>
+          <span id="push-text"></span>
+          <span class="push-knoepfe">
+            <button id="push-an" type="button">Einschalten</button>
+            <button id="push-test" type="button" hidden>Test</button>
+            <button id="push-aus" type="button" hidden>Aus</button>
+          </span>
+        </div>
+      </div>
+      <div id="push-status" class="push-status" hidden></div>
+      <p id="info" class="info"></p>
+    </div>
   </div>
 </div>
 

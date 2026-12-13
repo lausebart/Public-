@@ -281,7 +281,7 @@ test("ntfy: Aufgabe für Max geht an seinen Kanal, Test-Knopf ohne Web-Push-Abo,
   const d2 = fs.mkdtempSync(path.join(os.tmpdir(), "kisros-ntfy-"));
   const m = `http://127.0.0.1:${mistral.address().port}`;
   const zweiter = spawn(process.execPath, [path.join(HIER, "..", "server.mjs")], {
-    env: { ...process.env, PORT: String(port), STATE_DIRECTORY: d2, PERSONEN: "Max, Lena", NTFY_URL: m + "/ntfy", NTFY_KANAELE: "max=kanal-max-123, Lena=zu", MISTRAL_API_KEY: "k", MISTRAL_URL: m + "/v1/chat/completions", STRATO_SFTP_URL: "" },
+    env: { ...process.env, PORT: String(port), STATE_DIRECTORY: d2, PERSONEN: "Max, Lena", WARNUNG_AN: "Lena, Unbekannt", NTFY_URL: m + "/ntfy", NTFY_KANAELE: "max=kanal-max-123, Lena=zu", MISTRAL_API_KEY: "k", MISTRAL_URL: m + "/v1/chat/completions", STRATO_SFTP_URL: "" },
     stdio: ["ignore", "pipe", "ignore"],
   });
   const b2 = `http://127.0.0.1:${port}`;
@@ -299,8 +299,30 @@ test("ntfy: Aufgabe für Max geht an seinen Kanal, Test-Knopf ohne Web-Push-Abo,
     assert.equal(push.find((x) => x.person === "Max").ntfy, true);
     assert.ok(push.find((x) => x.person === "Max").ntfyGesendet);
     assert.equal(push.find((x) => x.person === "Lena").ntfy, false);
+    // WARNUNG_AN: nur bekannte Personen
+    assert.deepEqual((await (await fetch(b2 + "/api/stand")).json()).warnungAn, ["Lena"]);
   } finally {
     zweiter.kill();
     fs.rmSync(d2, { recursive: true, force: true });
   }
+});
+
+test("Warnungen ohne WARNUNG_AN: alle Personen", async () => {
+  assert.deepEqual((await (await fetch(basis + "/api/stand")).json()).warnungAn, ["Max", "Lena"]);
+});
+
+test("Protokoll: Ereignisse ohne Inhalte, Browser-Meldungen bereinigt und gebremst", async () => {
+  mistralAntwort = { einkauf: [{ artikel: "Geheimwort", menge: 1, einheit: "" }], aufgaben: [], termine: [] };
+  await senden("POST", "/api/erkennen", { text: "Geheimwort kaufen", von: "Lena" });
+  assert.equal((await senden("POST", "/api/protokoll", { von: "Lena", text: "Mikrofon\nkaputt\u0007" }, {})).status, 403);
+  assert.equal((await senden("POST", "/api/protokoll", { von: "Lena", text: "Mikrofon\nkaputt\u0007", app: true })).status, 200);
+  await new Promise((ok) => setTimeout(ok, 100));
+  const log = fs.readFileSync(path.join(daten, "protokoll.log"), "utf8");
+  assert.match(log, /INFO Erkannt für Lena \(17 Zeichen\): 1 Einkauf, 0 Aufgaben, 0 Termine/);
+  assert.doesNotMatch(log, /Geheimwort/); // nie der Text
+  assert.match(log, /WARN Browser Lena \(anderes Gerät, Home-Bildschirm\): Mikrofon kaputt\n/);
+  for (const z of log.trim().split("\n")) assert.match(z, /^\d{4}-\d\d-\d\dT[\d:.]+Z (INFO|WARN|FEHLER) /); // eine Zeile je Eintrag
+  let letzter = 0;
+  for (let i = 0; i < 31; i++) letzter = (await senden("POST", "/api/protokoll", { text: `x${i}` })).status;
+  assert.equal(letzter, 429);
 });

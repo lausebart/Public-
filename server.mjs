@@ -13,6 +13,7 @@
 //   ELTERN_PIN (schützt das Abschalten und Umstellen von Mitteilungen; nur in super.env)
 //   NTFY_URL (eigener ntfy-Server, Standard http://127.0.0.1:2586), NTFY_KANAELE="Name=geheimer-kanal,…"
 //     (für Handys ohne Google-Dienste: Mitteilungen zusätzlich über die ntfy-App; Kanalnamen nur in super.env)
+//   WARNUNG_AN="Name1,…" (wer in der App Warnungen sieht, z. B. „Mitteilung kam nicht an“; leer = alle)
 //   PUSH_SUB (Absenderangabe für Push: die eigene https-Adresse der App oder mailto:…; nur in super.env)
 // Der Push-Schlüssel (VAPID) entsteht beim ersten Start im Datenordner (vapid.json), nie im Repo.
 
@@ -29,6 +30,25 @@ const HIER = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5177);
 const HOST = process.env.HOST || "127.0.0.1";
 const DATEN = process.env.STATE_DIRECTORY || path.join(HIER, "daten");
+
+// ---------- Protokoll ----------
+// Alles, was der Dienst meldet, zusätzlich in DATEN/protokoll.log (über 1 MB → protokoll.log.1, ältere fallen weg).
+// Nie Inhalte (getippte/gesprochene Texte, Aufnahmen, Fotos) oder Schlüssel – nur Ereignisse, Zahlen, Fehlertexte.
+fs.mkdirSync(DATEN, { recursive: true });
+const PROTOKOLL = path.join(DATEN, "protokoll.log");
+const PROTOKOLL_MAX = 1024 * 1024;
+function protokoll(stufe, teile) {
+  const text = teile.map((t) => (t instanceof Error ? t.stack || t.message : typeof t === "string" ? t : JSON.stringify(t))).join(" ");
+  const zeile = `${new Date().toISOString()} ${stufe} ${text.replace(/[\r\n]+/g, " ⏎ ")}`.slice(0, 2000);
+  try {
+    if ((fs.statSync(PROTOKOLL, { throwIfNoEntry: false })?.size || 0) > PROTOKOLL_MAX) fs.renameSync(PROTOKOLL, PROTOKOLL + ".1");
+    fs.appendFileSync(PROTOKOLL, zeile + "\n");
+  } catch { /* Protokoll darf den Dienst nie stören */ }
+}
+for (const [name, stufe] of [["log", "INFO"], ["warn", "WARN"], ["error", "FEHLER"]]) {
+  const original = console[name].bind(console);
+  console[name] = (...teile) => { original(...teile); protokoll(stufe, teile); };
+}
 const OEFFENTLICH = path.join(HIER, "public");
 const PERSONEN = (process.env.PERSONEN || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 10);
 const MISTRAL_KEY = process.env.MISTRAL_API_KEY || "";
@@ -49,6 +69,8 @@ const PUSH_SUB = process.env.PUSH_SUB || "https://localhost";
 if (!process.env.PUSH_SUB) console.warn("PUSH_SUB fehlt in super.env – Push-Dienste könnten die Absenderangabe ablehnen.");
 const NTFY_URL = (process.env.NTFY_URL || "http://127.0.0.1:2586").replace(/\/+$/, "");
 const NTFY = ntfyKanaele(process.env.NTFY_KANAELE || "");
+// Wer Warnungen sieht (nur Anzeige, kein Zugriffsschutz: die Personenwahl hat keine PIN). Leer = alle.
+const WARNUNG_AN = (process.env.WARNUNG_AN || "").split(",").map((s) => s.trim()).filter((n) => PERSONEN.includes(n));
 const ELTERN_PIN = process.env.ELTERN_PIN || "";
 const PUSH_TEST_URL = process.env.PUSH_TEST_URL || ""; // nur für Tests: nachgebauter Push-Dienst
 const ARTEN = { einkauf: pruefeEinkauf, aufgaben: pruefeAufgabe, termine: pruefeTermin };
@@ -172,7 +194,7 @@ async function ntfyAn(person, nachricht) {
     });
     status = r.status;
   } catch { status = 0; }
-  if (status >= 200 && status < 300) { ntfyGesendet[person] = new Date().toISOString(); ntfyFehler[person] = ""; }
+  if (status >= 200 && status < 300) { ntfyGesendet[person] = new Date().toISOString(); ntfyFehler[person] = ""; console.log(`ntfy an ${person} gesendet`); }
   else { ntfyFehler[person] = new Date().toISOString(); console.error(`ntfy für ${person}: ${status || "keine Verbindung"}`); }
   pushVersion += 1;
   return status;
@@ -191,16 +213,18 @@ async function pushAn(abo, nachricht) {
       headers: { Authorization: vapidKopf(abo.endpoint, VAPID, PUSH_SUB), TTL: "86400", Urgency: "normal", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream" },
       body: verschluesseln(JSON.stringify(nachricht), abo),
     });
+    if (r.ok) console.log(`Mitteilung an ${abo.person} gesendet (${new URL(abo.endpoint).hostname}, HTTP ${r.status})`);
     if (r.status === 404 || r.status === 410) { // Abo abgelaufen oder am Handy abgeschaltet
+      console.warn(`Mitteilung an ${abo.person}: Abo ungültig (HTTP ${r.status}) – am Handy abgeschaltet oder abgelaufen`);
       abos = abos.filter((a) => a.endpoint !== abo.endpoint);
       if (!abos.some((a) => a.person === abo.person)) weg[abo.person] = new Date().toISOString();
       abosSpeichern();
     } else if (!r.ok) {
-      console.error("Push an", new URL(abo.endpoint).hostname, "HTTP", r.status, (await r.text()).slice(0, 200));
+      console.error(`Mitteilung an ${abo.person} (${new URL(abo.endpoint).hostname}): HTTP ${r.status}`, (await r.text()).slice(0, 200));
     }
     return r.status;
   } catch (e) {
-    console.error("Push an", new URL(abo.endpoint).hostname, "fehlgeschlagen:", e.message);
+    console.error(`Mitteilung an ${abo.person} (${new URL(abo.endpoint).hostname}) fehlgeschlagen:`, e.message);
     return 0;
   }
 }
@@ -247,6 +271,7 @@ function kalenderSchreiben() {
   curl.on("close", (code) => {
     Object.assign(kalender, { stand: code === 0 ? "ok" : "fehler", zeit: new Date().toISOString(), meldung: code === 0 ? "" : fehler.trim().slice(0, 200) || `curl ${code}` });
     if (code !== 0) { console.error("Strato-Upload fehlgeschlagen:", kalender.meldung); kalenderPlanen(10 * 60000); }
+    else console.log(`Kalender zu Strato übertragen (${dateien.length} Dateien, ${stand.termine.length} Termine)`);
   });
   const benutzer = decodeURIComponent(new URL(SFTP_URL).username);
   curl.stdin.end(`user = "${benutzer.replace(/["\\]/g, "\\$&")}:${SFTP_PASS.replace(/["\\]/g, "\\$&")}"\n`);
@@ -408,7 +433,7 @@ function rohKoerper(req, max) {
 }
 
 function oeffentlicherStand() {
-  return { ...stand, personen: PERSONEN, kalender, erkennung: Boolean(MISTRAL_KEY), push: pushUebersicht(), pinNoetig: Boolean(ELTERN_PIN) };
+  return { ...stand, personen: PERSONEN, kalender, erkennung: Boolean(MISTRAL_KEY), push: pushUebersicht(), pinNoetig: Boolean(ELTERN_PIN), warnungAn: WARNUNG_AN.length ? WARNUNG_AN : PERSONEN };
 }
 
 const TYPEN = { ".mjs": "text/javascript; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -426,6 +451,8 @@ function statisch(res, pfad) {
 function neu(art, eintrag, von) {
   return { id: crypto.randomUUID(), ...eintrag, ...(art === "termine" ? {} : { erledigt: false }), von, zeit: new Date().toISOString() };
 }
+
+const browserMeldungen = []; // Zeitpunkte der letzten Browser-Meldungen (Bremse)
 
 async function api(req, res, url) {
   const p = url.pathname;
@@ -456,7 +483,10 @@ async function api(req, res, url) {
   if (req.method === "POST" && p === "/api/erkennen") {
     const text = String(k.text ?? "").trim().slice(0, GRENZEN.text);
     if (!text) return json(res, 400, { fehler: "Kein Text" });
-    return json(res, 200, await erkennen(text));
+    const ergebnis = await erkennen(text);
+    // Nur Zahlen, nie den Text.
+    console.log(`Erkannt für ${von || "?"} (${text.length} Zeichen): ${ergebnis.einkauf?.length || 0} Einkauf, ${ergebnis.aufgaben?.length || 0} Aufgaben, ${ergebnis.termine?.length || 0} Termine`);
+    return json(res, 200, ergebnis);
   }
   if (req.method === "POST" && p === "/api/push/anmelden") {
     if (!von) return json(res, 400, { fehler: "Erst „Wer bist du?“ wählen" });
@@ -467,6 +497,7 @@ async function api(req, res, url) {
     abos = abos.filter((a) => a.endpoint !== abo.endpoint).concat({ ...alt, ...abo, person: von, zeit: alt?.person === von ? alt.zeit : new Date().toISOString() }).slice(-50);
     delete weg[von];
     abosSpeichern();
+    console.log(`Handy für ${von} zu Mitteilungen angemeldet (${new URL(abo.endpoint).hostname}${alt && alt.person !== von ? `, vorher ${alt.person}` : ""})`);
     return json(res, 200, { ok: true });
   }
   if (req.method === "POST" && p === "/api/push/abmelden") {
@@ -481,7 +512,20 @@ async function api(req, res, url) {
     if (abo && abo.versand?.id === String(k.id ?? "")) {
       abo.quittung = new Date().toISOString();
       abosSpeichern();
+      console.log(`Mitteilung bei ${abo.person} angekommen`);
     }
+    return json(res, 200, { ok: true });
+  }
+  if (req.method === "POST" && p === "/api/protokoll") {
+    // Fehler, die nur im Browser sichtbar sind (Mikrofon, Push, Netz). Kurz, ohne Steuerzeichen, gebremst.
+    const jetzt = Date.now();
+    while (browserMeldungen.length && jetzt - browserMeldungen[0] > 600000) browserMeldungen.shift();
+    if (browserMeldungen.length >= 30) return json(res, 429, { fehler: "Zu viele Meldungen" });
+    browserMeldungen.push(jetzt);
+    const ua = String(req.headers["user-agent"] || "");
+    const geraet = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : "anderes Gerät";
+    const text = String(k.text ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 300);
+    if (text) console.warn(`Browser ${von || "?"} (${geraet}${k.app ? ", Home-Bildschirm" : ""}): ${text}`);
     return json(res, 200, { ok: true });
   }
   if (req.method === "POST" && p === "/api/push/test") {
@@ -549,6 +593,7 @@ const server = http.createServer(async (req, res) => {
     return statisch(res, url.pathname);
   } catch (e) {
     if (!e.status) console.error(e);
+    else if (url.pathname.startsWith("/api/")) console.warn(`${req.method} ${url.pathname} → ${e.status}: ${e.message}`);
     json(res, e.status || 500, { fehler: e.status ? e.message : "Fehler auf dem Pi" });
   }
 });

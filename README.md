@@ -130,6 +130,9 @@ Strato und Push sind optional. Alle Einstellungen stehen in `deploy/super.env.be
 - `POST /api/eintraege`: speichern. Dazu `PATCH` und `DELETE /api/<art>/<id>` sowie `POST /api/aufraeumen`.
 - `GET /api/push/schluessel`.
 - `POST /api/push/anmelden`, `abmelden` (Eltern-PIN), `quittung` und `test`.
+- `POST /api/protokoll {text}`: Fehler, die nur im Browser sichtbar sind (Mikrofon, Push …), landen im Protokoll des Pi
+  (`protokoll.log` im Datenordner, höchstens 1 MB plus eine ältere Datei). Ins Protokoll kommen Ereignisse und Zahlen,
+  nie getippte oder gesprochene Texte, Fotos oder Schlüssel.
 
 ## Was noch ungeprüft ist
 
