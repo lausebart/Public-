@@ -103,9 +103,20 @@
     return "";
   }
 
+  // Feste Symbole (keine Daten aus dem Stand), daher innerHTML unbedenklich.
+  const KNOPF_SYMBOL = {
+    mikro: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    foto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  };
+  /** Runder Knopf: ohne Text das Symbol, mit Text (z. B. „Höre zu …“) breit als Pille. */
+  function knopfZeigen(k, symbol, text = "") {
+    if (text) k.textContent = text; else k.innerHTML = KNOPF_SYMBOL[symbol];
+    k.classList.toggle("mit-text", !!text);
+  }
+
   function mikroText(text, laeuft = false) {
     const k = $("mikro");
-    k.textContent = text;
+    knopfZeigen(k, "mikro", text);
     k.classList.toggle("laeuft", laeuft);
   }
 
@@ -141,7 +152,7 @@
         meldung(`Spracherkennung: ${e.message}`);
       } finally {
         $("mikro").disabled = false;
-        mikroText("🎤 Sprechen");
+        mikroText("");
       }
     };
     aufnahme = { rec, teile, start: Date.now() };
@@ -358,7 +369,7 @@
   async function fotoErkennen(datei) {
     const knopf = $("foto");
     knopf.disabled = true;
-    knopf.textContent = "Lese Foto …";
+    knopfZeigen(knopf, "foto", "Lese Foto …");
     meldung("");
     try {
       const jpeg = await fotoVerkleinern(datei);
@@ -372,13 +383,13 @@
       fotoText = (hinweis ? hinweis + "\n" : "") + daten.text;
       $("text").value = fotoText;
       $("text").rows = Math.min(8, Math.max(2, fotoText.split("\n").length));
-      knopf.textContent = "📷 Foto";
+      knopfZeigen(knopf, "foto");
       await erkennen();
     } catch (e) {
       vorschauSetzen(null, `Foto: ${e.message}`);
     } finally {
       knopf.disabled = false;
-      knopf.textContent = "📷 Foto";
+      knopfZeigen(knopf, "foto");
     }
   }
 
@@ -435,13 +446,20 @@
   function zeigen() {
     if (!stand) return;
     if (!ich || (stand.personen.length && !stand.personen.includes(ich))) werZeigen();
-    $("ich").textContent = ich ? `${ich} ▾` : "";
+    $("ich").textContent = ich ? ich.slice(0, 1).toUpperCase() : "?";
+    $("name").textContent = ich || "";
+    const stunde = new Date().getHours();
+    $("gruss").textContent = !ich ? "Kisros" : stunde < 11 ? "Guten Morgen," : stunde < 18 ? "Hallo," : "Guten Abend,";
     const heute = heuteIso();
     for (const b of $("reiter").querySelectorAll("button")) {
       const art = b.dataset.reiter;
       b.classList.toggle("an", art === reiter);
       const n = art === "termine" ? kommendeTermine(heute).length : stand[art].filter((e) => !e.erledigt).length;
-      b.querySelector("span").textContent = n ? `(${n})` : "";
+      b.querySelector("span").textContent = n ? String(n) : "";
+      if (art === reiter) {
+        $("liste-titel").textContent = { einkauf: "Einkauf", aufgaben: "Aufgaben", termine: "Termine" }[art];
+        $("liste-zahl").textContent = art === "termine" ? (n ? `${n} kommend` : "") : n ? `${n} offen` : "";
+      }
     }
     const liste = $("liste");
     liste.replaceChildren();
@@ -520,6 +538,8 @@
   if (pushMoeglich) {
     navigator.serviceWorker.register("sw.js").then((r) => { sw = r; pushZeigen(); }).catch(() => pushZeigen());
   }
+  mikroText("");
+  knopfZeigen($("foto"), "foto");
   if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
     $("mikro").hidden = false;
     $("tipp").hidden = true;

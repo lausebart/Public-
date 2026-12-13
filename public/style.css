@@ -1,67 +1,97 @@
-:root{color-scheme:dark;--bg:#090a0d;--karte:#15171c;--karte2:#202228;--ink:#f4f4f4;--leise:#a2a5ad;--akzent:#ff8738;--rot:#ff6b6b;--ecke:4px}
+:root{color-scheme:dark;--bg:#0b0b0e;--karte:rgba(255,255,255,.055);--karte2:rgba(255,255,255,.09);--fest:#17171b;--ink:#f4f4f4;--leise:#8f8f99;--akzent:#ff8738;--verlauf:linear-gradient(135deg,#ff9a50,#ff6a1a);--dunkel:#1a0c02;--rot:#ff6b6b;--ecke:22px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-body{padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0)) calc(24px + env(safe-area-inset-bottom,0)) max(16px,env(safe-area-inset-left,0));max-width:720px;margin:0 auto}
-button{font:inherit;color:inherit;background:var(--karte2);border:0;border-radius:var(--ecke);padding:10px 14px;min-height:44px;cursor:pointer}
-button.haupt{background:var(--akzent);color:#111;font-weight:700}
+html{background:var(--bg)}
+html,body{margin:0;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;background:radial-gradient(120% 420px at 100% 0,#3a1a06 0,rgba(11,11,14,0) 70%) no-repeat,var(--bg);padding:env(safe-area-inset-top,0) max(18px,env(safe-area-inset-right,0)) calc(120px + env(safe-area-inset-bottom,0)) max(18px,env(safe-area-inset-left,0));max-width:720px;margin:0 auto}
+button{font:inherit;color:inherit;background:var(--karte2);border:0;border-radius:999px;padding:10px 16px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.haupt{background:var(--verlauf);color:var(--dunkel);font-weight:700;box-shadow:0 8px 24px rgba(255,106,26,.33)}
 button:disabled{opacity:.5}
-.kopf{display:flex;align-items:center;justify-content:space-between;padding:12px 0}
-h1{font-size:26px;margin:0;letter-spacing:-.01em}
-h1::first-letter{color:var(--akzent)}
-.ich{font-size:14px;color:var(--leise)}
-.eingabe,.vorschau{background:var(--karte);border-radius:var(--ecke);padding:12px}
-textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:1px solid var(--karte2);border-radius:var(--ecke);padding:10px;resize:vertical}
-textarea:focus,input:focus,select:focus{outline:2px solid var(--akzent);outline-offset:-1px}
-.zeile{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+
+/* Kopf */
+.kopf{display:flex;align-items:center;justify-content:space-between;padding:18px 4px 4px}
+.gruss{font-size:15px;color:var(--leise)}
+.name{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:2px}
+.name:not(:empty)::after{content:" ✦";color:var(--akzent)}
+.ich{width:46px;height:46px;min-height:0;padding:0;background:var(--verlauf);color:var(--dunkel);font-weight:700;font-size:18px;box-shadow:0 6px 24px rgba(255,122,42,.33)}
+
+/* Eingabe */
+.eingabe{margin-top:20px;background:var(--karte);border:1px solid rgba(255,255,255,.08);border-radius:28px;padding:14px 14px 14px}
+textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);background:transparent;border:0;border-radius:14px;padding:4px 4px;resize:none}
+textarea::placeholder{color:#6f6f78}
+textarea:focus{outline:none}
+input:focus,select:focus{outline:2px solid var(--akzent);outline-offset:-1px}
+.zeile{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
 .zeile .haupt{margin-left:auto}
-.mikro{font-weight:700}
-.mikro.laeuft{background:var(--rot);color:#111}
+.eingabe .zeile{justify-content:flex-start}
+.rund{width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center}
+.rund.mit-text{width:auto;padding:0 16px;font-size:15px}
+.mikro{color:var(--akzent)}
+.mikro.laeuft{background:var(--rot);color:#111;font-weight:700}
+#erkennen{display:flex;align-items:center;gap:8px;padding:10px 22px;height:46px}
+#erkennen::after{content:"→";font-size:18px;line-height:1}
 .tipp{font-size:13px;color:var(--leise)}
-.meldung{margin:10px 0 0;font-size:15px;color:var(--rot)}
+.meldung{margin:10px 4px 0;font-size:15px;color:var(--rot)}
 .meldung.gut{color:var(--leise)}
-.vorschau{margin-top:12px;border:1px solid var(--akzent)}
-.vorschau h2{font-size:16px;margin:0 0 6px}
-.v-eintrag{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--karte2)}
+
+/* Vorschau */
+.vorschau{margin-top:14px;background:var(--fest);border:1px solid rgba(255,135,56,.5);border-radius:var(--ecke);padding:14px}
+.vorschau h2{font-size:17px;margin:0 0 8px}
+.v-eintrag{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.07)}
 .v-felder{display:flex;gap:6px;flex-wrap:wrap}
-.v-felder input,.v-felder select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--karte2);border-radius:var(--ecke);padding:6px 8px;min-height:40px}
+.v-felder input,.v-felder select{font:inherit;font-size:16px;color:var(--ink);background:#0f0f12;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px 10px;min-height:40px}
 .v-felder .breit{flex:1 1 140px}
 .v-felder .schmal{width:96px}
 .warnung{color:var(--rot);font-size:14px;margin-top:4px}
 .v-art{font-size:18px;text-align:center}
-.leer{color:var(--leise);font-size:15px}
-.reiter{display:flex;gap:6px;margin:16px 0 8px;position:sticky;top:env(safe-area-inset-top,0);background:var(--bg);padding:6px 0;z-index:2}
-.reiter button{flex:1;background:var(--karte)}
-.reiter button.an{background:var(--akzent);color:#111;font-weight:700}
-.reiter span{font-variant-numeric:tabular-nums;opacity:.8}
-.liste{display:flex;flex-direction:column;gap:6px}
-.eintrag{display:flex;align-items:center;gap:10px;background:var(--karte);border-radius:var(--ecke);padding:6px 6px 6px 12px;min-height:52px}
-.eintrag .haken{width:28px;height:28px;flex:none;border:2px solid var(--leise);border-radius:var(--ecke);background:transparent;padding:0;min-height:0}
-.eintrag.erledigt .haken{background:var(--akzent);border-color:var(--akzent)}
+.leer{color:var(--leise);font-size:15px;margin:10px 4px}
+
+/* Reiter: schwebende Leiste unten */
+.reiter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0));z-index:5;display:flex;gap:4px;padding:8px;border-radius:999px;background:rgba(28,28,32,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.reiter button{position:relative;width:68px;height:50px;min-height:0;padding:0;display:grid;place-items:center;background:transparent;color:#7d7d86}
+.reiter button svg{width:23px;height:23px}
+.reiter button.an{background:var(--akzent);color:var(--dunkel)}
+.reiter span{position:absolute;top:4px;right:12px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--akzent);color:var(--dunkel);font-size:11px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums}
+.reiter span:empty{display:none}
+.reiter button.an span{background:var(--dunkel);color:var(--akzent)}
+
+/* Liste */
+.ueberschrift{display:flex;justify-content:space-between;align-items:baseline;margin:26px 4px 10px}
+.ueberschrift h2{font-size:21px;margin:0}
+.ueberschrift span{color:var(--leise);font-size:14px}
+.liste{display:flex;flex-direction:column;gap:10px}
+.eintrag{display:flex;align-items:center;gap:14px;background:var(--karte);border-radius:var(--ecke);padding:10px 8px 10px 16px;min-height:64px}
+.eintrag .haken{width:26px;height:26px;flex:none;border:2px solid var(--akzent);border-radius:50%;background:transparent;padding:0;min-height:0;position:relative}
+.eintrag.erledigt .haken{background:var(--akzent)}
+.eintrag.erledigt .haken::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid var(--dunkel);border-width:0 3px 3px 0;transform:rotate(45deg)}
 .eintrag .inhalt{flex:1;cursor:pointer}
-.eintrag .titel{font-size:17px;overflow-wrap:anywhere}
-.eintrag .klein{font-size:13px;color:var(--leise)}
-.eintrag.erledigt .titel{text-decoration:line-through;color:var(--leise)}
-.eintrag .weg{background:transparent;color:var(--leise);font-size:20px;padding:6px 12px}
+.eintrag .titel{font-size:16.5px;font-weight:500;overflow-wrap:anywhere}
+.eintrag .klein{font-size:13px;color:var(--leise);margin-top:2px}
+.eintrag.erledigt .titel{text-decoration:line-through;color:#666}
+.eintrag .weg{background:transparent;color:#66666e;font-size:18px;padding:6px 12px}
 .menge{color:var(--akzent);font-weight:700;margin-right:6px;white-space:nowrap}
-.tag{font-size:14px;color:var(--akzent);font-weight:700;margin:14px 0 2px}
+.tag{font-size:13px;color:var(--akzent);font-weight:700;margin:16px 6px 0;text-transform:uppercase;letter-spacing:.06em}
 .zeit{color:var(--akzent);font-weight:700;margin-right:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.trenner{font-size:14px;color:var(--leise);margin:14px 0 2px;display:flex;justify-content:space-between;align-items:center}
-.trenner button{font-size:14px;min-height:36px;padding:6px 10px}
-.push{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--karte);border-radius:var(--ecke);padding:10px 12px;margin-top:18px;font-size:14px;color:var(--leise)}
-.push-knoepfe{display:flex;gap:6px}
-.push button{font-size:14px;min-height:38px;padding:6px 10px}
-.push-status{font-size:13px;color:var(--leise);margin-top:8px;display:grid;gap:2px}
-.push-status .warn{color:var(--rot)}
-.fuss{font-size:13px;color:var(--leise);margin-top:18px}
-.wer{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}
-.wer-karte{background:var(--karte);border-radius:var(--ecke);padding:18px;width:100%;max-width:360px}
-.wer-karte h2{margin:0 0 12px}
-.wer-karte button{display:block;width:100%;margin-top:8px;text-align:left;font-size:18px}
-.filter{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;margin-bottom:4px;scrollbar-width:none}
+.trenner{font-size:14px;color:var(--leise);margin:16px 4px 0;display:flex;justify-content:space-between;align-items:center}
+.trenner button{font-size:14px;min-height:36px;padding:6px 14px}
+.filter{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
 .filter::-webkit-scrollbar{display:none}
-.filter button{flex:0 0 auto;min-height:36px;padding:6px 14px;font-size:15px;background:var(--karte)}
-.filter button.an{background:var(--akzent);color:#111;font-weight:700}
+.filter button{flex:0 0 auto;min-height:38px;padding:6px 16px;font-size:15px;background:var(--karte);color:#c4c4cc}
+.filter button.an{background:var(--akzent);color:var(--dunkel);font-weight:600}
 .mehr{width:100%;margin-top:14px}
-.eingabe .zeile{justify-content:flex-start;gap:8px}
-.eingabe .zeile button{padding:10px 12px}
+
+/* Mitteilungen, Fuß */
+.push{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--karte);border-radius:var(--ecke);padding:12px 14px;margin-top:22px;font-size:14px;color:var(--leise)}
+.push-knoepfe{display:flex;gap:6px}
+.push button{font-size:14px;min-height:38px;padding:6px 14px}
+#push-an{background:var(--akzent);color:var(--dunkel);font-weight:600}
+.push-status{font-size:13px;color:var(--leise);margin:8px 4px 0;display:grid;gap:2px}
+.push-status .warn{color:var(--rot)}
+.fuss{font-size:13px;color:#66666e;margin:18px 4px 0}
+
+/* Personenwahl */
+.wer{position:fixed;inset:0;background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}
+.wer-karte{background:var(--fest);border-radius:28px;padding:22px;width:100%;max-width:360px}
+.wer-karte h2{margin:0 0 12px}
+.wer-karte button{display:block;width:100%;margin-top:10px;text-align:left;font-size:18px;padding:12px 18px}

@@ -15,24 +15,27 @@
 </head>
 <body>
 <header class="kopf">
-  <h1>Kisros</h1>
-  <button id="ich" class="ich" type="button" title="Person wechseln"></button>
+  <div>
+    <div id="gruss" class="gruss">Kisros</div>
+    <div id="name" class="name"></div>
+  </div>
+  <button id="ich" class="ich" type="button" title="Person wechseln" aria-label="Person wechseln"></button>
 </header>
 
 <main>
   <section class="eingabe" id="eingabe">
-    <textarea id="text" rows="2" maxlength="2000" placeholder="Sagen oder tippen, z. B. „2 Liter Milch und Zahnarzt Dienstag 15 Uhr“"></textarea>
+    <textarea id="text" rows="2" maxlength="2000" placeholder="Sag oder schreib, was ansteht … z. B. „Milch und Zahnarzt Dienstag 15 Uhr“"></textarea>
     <div class="zeile">
-      <button id="mikro" class="mikro" type="button" hidden>🎤 Sprechen</button>
-      <button id="foto" type="button">📷 Foto</button>
+      <button id="mikro" class="mikro rund" type="button" aria-label="Sprechen" hidden></button>
+      <button id="foto" class="rund" type="button" aria-label="Foto"></button>
       <input id="foto-kamera" type="file" accept="image/*" capture="environment" hidden>
       <input id="foto-datei" type="file" accept="image/*" hidden>
       <span id="tipp" class="tipp">🎤 Mikrofon auf der Tastatur zum Diktieren</span>
       <button id="erkennen" class="haupt" type="button">Erkennen</button>
     </div>
     <div id="foto-wahl" class="zeile" hidden>
-      <button id="foto-kamera-knopf" type="button">📸 Kamera</button>
-      <button id="foto-galerie-knopf" type="button">🖼 Galerie</button>
+      <button id="foto-kamera-knopf" type="button">Kamera</button>
+      <button id="foto-galerie-knopf" type="button">Galerie</button>
     </div>
     <p id="meldung" class="meldung" hidden></p>
   </section>
@@ -47,16 +50,18 @@
   </section>
 
   <nav class="reiter" id="reiter">
-    <button type="button" data-reiter="einkauf" class="an">Einkauf <span></span></button>
-    <button type="button" data-reiter="aufgaben">Aufgaben <span></span></button>
-    <button type="button" data-reiter="termine">Termine <span></span></button>
+    <button type="button" data-reiter="einkauf" class="an" aria-label="Einkauf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2l2 10h10l2-7H7"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><span></span></button>
+    <button type="button" data-reiter="aufgaben" aria-label="Aufgaben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span></span></button>
+    <button type="button" data-reiter="termine" aria-label="Termine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span></span></button>
   </nav>
+
+  <div class="ueberschrift"><h2 id="liste-titel"></h2><span id="liste-zahl"></span></div>
 
   <section id="liste" class="liste"></section>
   <div id="push" class="push" hidden>
     <span id="push-text"></span>
     <span class="push-knoepfe">
-      <button id="push-an" type="button">🔔 Einschalten</button>
+      <button id="push-an" type="button">Einschalten</button>
       <button id="push-test" type="button" hidden>Test</button>
       <button id="push-aus" type="button" hidden>Aus</button>
     </span>
