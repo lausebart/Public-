@@ -147,3 +147,5 @@ input:focus,select:focus{outline:2px solid var(--akzent);outline-offset:-1px}
 .p-zeile.warn .w-ava{background:rgba(255,107,107,.25);color:#fff}
 .info{font-size:12.5px;color:#66666e;margin:12px 0 0}
 .info:empty{display:none}
+.warnung-karte .gelesen{flex:none;margin:0 0 0 auto;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;text-align:center;font-size:16px;background:rgba(255,255,255,.08);color:#fff}
+#alle-gelesen{margin-top:10px;font-size:15px;padding:10px}

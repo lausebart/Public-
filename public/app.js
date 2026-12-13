@@ -303,12 +303,25 @@
       if (k?.stand === "fehler") liste.push({ person: "", text: `Kalender-Übertragung zu Dæly fehlgeschlagen (${k.meldung})` });
       if (stand && !stand.erkennung) liste.push({ person: "", text: "Erkennung aus: kein Mistral-Schlüssel auf dem Pi" });
     }
-    $("warnungen").replaceChildren(...liste.map((w) => h("div", { class: "warnung-karte" },
-      h("span", { class: "w-ava", text: w.person ? w.person.slice(0, 1).toUpperCase() : "!" }), h("span", { text: w.text }))));
-    // Menü oben rechts nur für WARNUNG_AN; roter Punkt, sobald etwas nicht stimmt.
+    // „Gelesen“ merkt sich dieses Handy am Text. Der enthält Zeit bzw. Fehlermeldung,
+    // ein neues Problem erscheint also wieder.
+    let gelesen = [];
+    try { gelesen = JSON.parse(merken("kisros-gelesen") || "[]"); } catch { /* leer lassen */ }
+    const neu = liste.filter((w) => !gelesen.includes(w.text));
+    const lesen = (texte) => {
+      merken("kisros-gelesen", JSON.stringify([...gelesen, ...texte].slice(-50)));
+      warnungenZeigen();
+    };
+    $("warnungen").replaceChildren(...neu.map((w) => h("div", { class: "warnung-karte" },
+      h("span", { class: "w-ava", text: w.person ? w.person.slice(0, 1).toUpperCase() : "!" }), h("span", { text: w.text }),
+      h("button", { type: "button", class: "gelesen", text: "✓", title: "Gelesen", "aria-label": "Als gelesen markieren", on: { click: () => lesen([w.text]) } }))));
+    $("alle-gelesen").hidden = neu.length < 2;
+    $("alle-gelesen").onclick = () => lesen(neu.map((w) => w.text));
+    // Menü oben rechts nur für WARNUNG_AN; roter Punkt, solange etwas Ungelesenes da ist.
     $("menue").hidden = !warnungenFuerMich();
-    $("menue").classList.toggle("warnt", liste.length > 0);
-    $("alles-gut").hidden = liste.length > 0;
+    $("menue").classList.toggle("warnt", neu.length > 0);
+    $("alles-gut").hidden = neu.length > 0;
+    $("alles-gut").textContent = liste.length ? "✓ Keine neuen Hinweise" : "✓ Alles in Ordnung";
   }
 
   /** Im Profil (nur WARNUNG_AN): Stand aller Personen in je einer Zeile. */
