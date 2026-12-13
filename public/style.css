@@ -128,8 +128,16 @@ input:focus,select:focus{outline:2px solid var(--akzent);outline-offset:-1px}
 .w-ava{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:#2a2a30;color:#ddd}
 .warnung-karte .w-ava{background:rgba(255,107,107,.25);color:#fff}
 #push-haupt .push{margin-top:12px}
+.kopf-rechts{display:flex;align-items:center;gap:10px}
+.menue{position:relative;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:var(--karte);display:flex;align-items:center;justify-content:center}
+.menue svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
 .ich{position:relative}
-.ich.warnt::after{content:"";position:absolute;right:-1px;top:-1px;width:13px;height:13px;border-radius:50%;background:var(--rot);border:2px solid var(--bg)}
+.menue.warnt::after{content:"";position:absolute;right:-1px;top:-1px;width:13px;height:13px;border-radius:50%;background:var(--rot);border:2px solid var(--bg)}
+.alles-gut{margin:4px 0 0;color:#7fd99a;font-size:15px}
+.wer-karte .zu{text-align:center;margin-top:18px}
+#hinweise .warnungen{margin-top:0}
+#hinweise .push-status{margin:6px 0 0;gap:0}
+#hinweise .push-status:empty::after{content:"Noch kein Handy angemeldet.";font-size:13px;color:var(--leise)}
 .wer-karte{max-height:calc(100vh - 48px);overflow-y:auto}
 .profil .push{margin-top:8px;background:rgba(255,255,255,.05);padding:10px 12px;border-radius:16px}
 .profil .push-status{margin:10px 0 0;gap:0}

@@ -19,7 +19,10 @@
     <div id="gruss" class="gruss">Kisros</div>
     <div id="name" class="name"></div>
   </div>
-  <button id="ich" class="ich" type="button" title="Person wechseln" aria-label="Person wechseln"></button>
+  <div class="kopf-rechts">
+    <button id="menue" class="menue" type="button" title="Hinweise" aria-label="Hinweise" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="ich" class="ich" type="button" title="Person wechseln" aria-label="Person wechseln"></button>
+  </div>
 </header>
 
 <main>
@@ -47,7 +50,6 @@
     </div>
   </section>
 
-  <div id="warnungen" class="warnungen"></div>
   <div id="push-haupt"></div>
 
   <nav class="reiter" id="reiter">
@@ -83,9 +85,20 @@
           </span>
         </div>
       </div>
-      <div id="push-status" class="push-status" hidden></div>
       <p id="info" class="info"></p>
     </div>
+  </div>
+</div>
+
+<div id="hinweise" class="wer" hidden>
+  <div class="wer-karte">
+    <h2>Hinweise</h2>
+    <div id="warnungen" class="warnungen"></div>
+    <p id="alles-gut" class="alles-gut">✓ Alles in Ordnung</p>
+    <p class="farben-titel">Mitteilungen je Person</p>
+    <div id="push-status" class="push-status"></div>
+    <p id="info-hinweise" class="info"></p>
+    <button id="hinweise-zu" type="button" class="zu">Schließen</button>
   </div>
 </div>
 

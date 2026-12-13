@@ -303,16 +303,18 @@
       if (k?.stand === "fehler") liste.push({ person: "", text: `Kalender-Übertragung zu Dæly fehlgeschlagen (${k.meldung})` });
       if (stand && !stand.erkennung) liste.push({ person: "", text: "Erkennung aus: kein Mistral-Schlüssel auf dem Pi" });
     }
-    $("warnungen").replaceChildren(...liste.map((w) => h("button", { type: "button", class: "warnung-karte", on: { click: werZeigen } },
+    $("warnungen").replaceChildren(...liste.map((w) => h("div", { class: "warnung-karte" },
       h("span", { class: "w-ava", text: w.person ? w.person.slice(0, 1).toUpperCase() : "!" }), h("span", { text: w.text }))));
-    $("ich").classList.toggle("warnt", liste.length > 0);
+    // Menü oben rechts nur für WARNUNG_AN; roter Punkt, sobald etwas nicht stimmt.
+    $("menue").hidden = !warnungenFuerMich();
+    $("menue").classList.toggle("warnt", liste.length > 0);
+    $("alles-gut").hidden = liste.length > 0;
   }
 
   /** Im Profil (nur WARNUNG_AN): Stand aller Personen in je einer Zeile. */
   function pushStatusZeigen() {
     const box = $("push-status");
     const liste = warnungenFuerMich() ? (stand?.push || []).filter((p) => p.geraete || p.weg || p.ntfy) : [];
-    box.hidden = !liste.length;
     const probleme = new Set(pushProbleme().map((w) => w.person));
     box.replaceChildren(...liste.map((p) => {
       let text;
@@ -569,6 +571,7 @@
     const k = stand?.kalender;
     const kal = !k ? "" : k.stand === "ok" ? `Kalender an Dæly: ${zeitKurz(k.zeit)}` : k.stand === "fehler" ? `Kalender-Übertragung fehlgeschlagen (${k.meldung})` : k.stand === "wartet" ? "Kalender wird gleich übertragen" : "Kalender-Übertragung aus";
     $("info").textContent = [kal, zuletzt ? `Stand ${zuletzt.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ");
+    $("info-hinweise").textContent = $("info").textContent;
   }
 
   /** Farbkreise; beim ersten Mal (erstes = true) eigener Schritt nach der Personenwahl. */
@@ -663,6 +666,9 @@
   $("uebernehmen").addEventListener("click", uebernehmen);
   $("verwerfen").addEventListener("click", () => { vorschau = null; $("vorschau").hidden = true; $("text").value = ""; meldung(""); });
   $("ich").addEventListener("click", werZeigen);
+  $("menue").addEventListener("click", () => { $("hinweise").hidden = false; });
+  $("hinweise-zu").addEventListener("click", () => { $("hinweise").hidden = true; });
+  $("hinweise").addEventListener("click", (ev) => { if (ev.target === $("hinweise")) $("hinweise").hidden = true; });
   // Tippen neben das Fenster schließt es – aber nur, wenn schon eine Person gewählt ist.
   $("wer").addEventListener("click", (ev) => { if (ev.target === $("wer") && ich && $("wer-liste").hidden === false) $("wer").hidden = true; });
   $("reiter").addEventListener("click", (ev) => {
