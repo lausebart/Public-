@@ -109,24 +109,24 @@
     return "";
   }
 
-  // Feste Symbole (keine Daten aus dem Stand), daher innerHTML unbedenklich.
-  const KNOPF_SYMBOL = {
-    mikro: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
-    foto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
-  };
-  /** Runder Knopf: ohne Text das Symbol, mit Text (z. B. „Höre zu …“) breit als Pille. */
-  function knopfZeigen(k, symbol, text = "") {
-    if (text) k.textContent = text; else k.innerHTML = KNOPF_SYMBOL[symbol];
-    k.classList.toggle("mit-text", !!text);
+  /** Hinweis über dem großen Mikrofon-Knopf; zustand: "" | "laeuft" (Aufnahme) | "arbeitet" (Pi rechnet). */
+  function mikroText(text, zustand = "") {
+    $("mikro-text").textContent = text;
+    $("mikro-text").hidden = !text;
+    $("mikro").classList.toggle("laeuft", zustand === "laeuft");
+    $("mikro").classList.toggle("arbeitet", zustand === "arbeitet");
   }
 
-  function mikroText(text, laeuft = false) {
-    const k = $("mikro");
-    knopfZeigen(k, "mikro", text);
-    k.classList.toggle("laeuft", laeuft);
+  function restText() {
+    const rest = MAX_SEKUNDEN - Math.floor((Date.now() - aufnahme.start) / 1000);
+    return `${aufnahme.halten && halten === aufnahme.halten ? "Loslassen" : "Tippen"} zum Senden · ${rest} s`;
   }
 
-  async function sprechen() {
+  // Gedrückt halten = Aufnahme bis zum Loslassen; kurz antippen = Aufnahme bis zum nächsten Tippen.
+  let halten = 0; // Zeitpunkt des aktuellen Drucks, 0 = nicht gedrückt
+  const HALTEN_MS = 500;
+
+  async function sprechen(druck = 0) {
     if (aufnahme) return aufnahme.rec.stop();
     meldung("");
     let strom;
@@ -145,7 +145,7 @@
       for (const spur of strom.getTracks()) spur.stop(); // Mikrofon sofort frei
       const blob = new Blob(teile, { type: (rec.mimeType || format || "audio/webm").split(";")[0] });
       $("mikro").disabled = true;
-      mikroText("Höre zu …");
+      mikroText("Verstehe …", "arbeitet");
       try {
         const r = await fetch("api/sprache", { method: "POST", headers: { "Content-Type": blob.type, "X-Kisros": "1" }, body: blob });
         const daten = await r.json().catch(() => ({}));
@@ -161,13 +161,13 @@
         mikroText("");
       }
     };
-    aufnahme = { rec, teile, start: Date.now() };
+    // Wurde schon losgelassen (z. B. während der Mikrofon-Abfrage), gilt es als Antippen.
+    aufnahme = { rec, teile, start: Date.now(), halten: druck && halten === druck ? druck : 0 };
     aufnahme.uhr = setInterval(() => {
-      const s = Math.floor((Date.now() - aufnahme.start) / 1000);
-      if (s >= MAX_SEKUNDEN) return rec.stop();
-      mikroText(`■ Fertig (${MAX_SEKUNDEN - s} s)`, true);
+      if (Date.now() - aufnahme.start >= MAX_SEKUNDEN * 1000) return rec.stop();
+      mikroText(restText(), "laeuft");
     }, 250);
-    mikroText(`■ Fertig (${MAX_SEKUNDEN} s)`, true);
+    mikroText(restText(), "laeuft");
     rec.start();
   }
 
@@ -375,7 +375,8 @@
   async function fotoErkennen(datei) {
     const knopf = $("foto");
     knopf.disabled = true;
-    knopfZeigen(knopf, "foto", "Lese Foto …");
+    knopf.classList.add("arbeitet");
+    mikroText("Lese Foto …");
     meldung("");
     try {
       const jpeg = await fotoVerkleinern(datei);
@@ -389,13 +390,15 @@
       fotoText = (hinweis ? hinweis + "\n" : "") + daten.text;
       $("text").value = fotoText;
       $("text").rows = Math.min(8, Math.max(2, fotoText.split("\n").length));
-      knopfZeigen(knopf, "foto");
+      mikroText("");
+      knopf.classList.remove("arbeitet");
       await erkennen();
     } catch (e) {
       vorschauSetzen(null, `Foto: ${e.message}`);
     } finally {
       knopf.disabled = false;
-      knopfZeigen(knopf, "foto");
+      knopf.classList.remove("arbeitet");
+      if (!aufnahme && !$("mikro").disabled) mikroText("");
     }
   }
 
@@ -457,7 +460,7 @@
     const stunde = new Date().getHours();
     $("gruss").textContent = !ich ? "Kisros" : stunde < 11 ? "Guten Morgen," : stunde < 18 ? "Hallo," : "Guten Abend,";
     const heute = heuteIso();
-    for (const b of $("reiter").querySelectorAll("button")) {
+    for (const b of $("reiter").querySelectorAll("button[data-reiter]")) {
       const art = b.dataset.reiter;
       b.classList.toggle("an", art === reiter);
       const n = art === "termine" ? kommendeTermine(heute).length : stand[art].filter((e) => !e.erledigt).length;
@@ -567,15 +570,32 @@
   if (pushMoeglich) {
     navigator.serviceWorker.register("sw.js").then((r) => { sw = r; pushZeigen(); }).catch(() => pushZeigen());
   }
-  mikroText("");
-  knopfZeigen($("foto"), "foto");
   if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
-    $("mikro").hidden = false;
+    const k = $("mikro");
+    k.hidden = false;
     $("tipp").hidden = true;
-    $("mikro").addEventListener("click", sprechen);
+    k.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault(); // kein Markieren/Kontextmenü beim langen Druck
+      if (k.disabled) return;
+      if (aufnahme) { aufnahme.rec.stop(); return; }
+      halten = Date.now();
+      sprechen(halten);
+    });
+    const los = () => {
+      if (aufnahme && aufnahme.halten && aufnahme.halten === halten && Date.now() - halten >= HALTEN_MS) aufnahme.rec.stop();
+      halten = 0;
+      if (aufnahme) mikroText(restText(), "laeuft");
+    };
+    k.addEventListener("pointerup", los);
+    k.addEventListener("pointercancel", los);
+    k.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    k.addEventListener("click", (ev) => { if (ev.detail === 0) sprechen(); }); // Tastatur (Enter/Leertaste)
   }
   // Kamera und Galerie getrennt: Androids Fotoauswahl bietet ohne „capture“ oft keine Kamera an.
-  $("foto").addEventListener("click", () => { $("foto-wahl").hidden = !$("foto-wahl").hidden; });
+  $("foto").addEventListener("click", () => {
+    $("foto-wahl").hidden = !$("foto-wahl").hidden;
+    if (!$("foto-wahl").hidden) $("eingabe").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   $("foto-kamera-knopf").addEventListener("click", () => { $("foto-wahl").hidden = true; $("foto-kamera").click(); });
   $("foto-galerie-knopf").addEventListener("click", () => { $("foto-wahl").hidden = true; $("foto-datei").click(); });
   for (const id of ["foto-kamera", "foto-datei"]) {
@@ -588,7 +608,7 @@
   $("wer").addEventListener("click", (ev) => { if (ev.target === $("wer") && ich && $("wer-liste").hidden === false) $("wer").hidden = true; });
   $("reiter").addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
-    if (!b) return;
+    if (!b?.dataset.reiter) return; // Mikrofon und Foto sind keine Reiter
     reiter = merken("kisros-reiter", b.dataset.reiter);
     bearbeiten = null;
     zeigen();

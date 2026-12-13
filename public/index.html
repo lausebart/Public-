@@ -24,10 +24,8 @@
 
 <main>
   <section class="eingabe" id="eingabe">
-    <textarea id="text" rows="2" maxlength="2000" placeholder="Sag oder schreib, was ansteht … z. B. „Milch und Zahnarzt Dienstag 15 Uhr“"></textarea>
+    <textarea id="text" rows="2" maxlength="2000" placeholder="Schreib, was ansteht – oder halte unten das Mikrofon gedrückt."></textarea>
     <div class="zeile">
-      <button id="mikro" class="mikro rund" type="button" aria-label="Sprechen" hidden></button>
-      <button id="foto" class="rund" type="button" aria-label="Foto"></button>
       <input id="foto-kamera" type="file" accept="image/*" capture="environment" hidden>
       <input id="foto-datei" type="file" accept="image/*" hidden>
       <span id="tipp" class="tipp">🎤 Mikrofon auf der Tastatur zum Diktieren</span>
@@ -52,8 +50,11 @@
   <nav class="reiter" id="reiter">
     <button type="button" data-reiter="einkauf" class="an" aria-label="Einkauf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2l2 10h10l2-7H7"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg><span></span></button>
     <button type="button" data-reiter="aufgaben" aria-label="Aufgaben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span></span></button>
+    <button id="mikro" class="mikro" type="button" aria-label="Sprechen: gedrückt halten oder antippen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button type="button" data-reiter="termine" aria-label="Termine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span></span></button>
+    <button id="foto" class="foto" type="button" aria-label="Foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   </nav>
+  <p id="mikro-text" class="mikro-text" aria-live="polite" hidden></p>
 
   <div class="ueberschrift"><h2 id="liste-titel"></h2><span id="liste-zahl"></span></div>
 

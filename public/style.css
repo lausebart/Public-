@@ -25,10 +25,6 @@ input:focus,select:focus{outline:2px solid var(--akzent);outline-offset:-1px}
 .zeile{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
 .zeile .haupt{margin-left:auto}
 .eingabe .zeile{justify-content:flex-start}
-.rund{width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center}
-.rund.mit-text{width:auto;padding:0 16px;font-size:15px}
-.mikro{color:var(--akzent)}
-.mikro.laeuft{background:var(--rot);color:#111;font-weight:700}
 #erkennen{display:flex;align-items:center;gap:8px;padding:10px 22px;height:46px}
 #erkennen::after{content:"→";font-size:18px;line-height:1}
 .tipp{font-size:13px;color:var(--leise)}
@@ -110,3 +106,17 @@ input:focus,select:focus{outline:2px solid var(--akzent);outline-offset:-1px}
 .farbe[data-wert=violett]{background:linear-gradient(135deg,#bb98ff,#8455f0)}
 .farbe[data-wert=mint]{background:linear-gradient(135deg,#5fe8ae,#1fbf7a)}
 .farbe[data-wert=rose]{background:linear-gradient(135deg,#ff7fa3,#f0386c)}
+
+/* Großes Mikrofon mittig in der Leiste (gedrückt halten oder antippen), Foto rechts */
+.reiter{align-items:center}
+.reiter .mikro{width:76px;height:76px;min-height:0;margin:-30px 6px 0;padding:0;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),var(--verlauf);color:var(--dunkel);box-shadow:0 0 0 8px rgba(var(--schein),.14),0 0 0 18px rgba(var(--schein),.06),0 14px 36px rgba(var(--schein),.45);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.reiter .mikro svg{width:32px;height:32px;stroke-width:2.2}
+.reiter .mikro.laeuft{background:linear-gradient(135deg,#ff7b7b,#e5383b);color:#fff;animation:puls 1.2s ease-in-out infinite}
+.reiter .mikro.arbeitet,.reiter .foto.arbeitet{animation:blinken 1s ease-in-out infinite}
+.reiter .mikro:disabled{opacity:1}
+@keyframes puls{0%,100%{box-shadow:0 0 0 8px rgba(229,56,59,.25),0 0 0 18px rgba(229,56,59,.1),0 14px 36px rgba(229,56,59,.45)}50%{box-shadow:0 0 0 14px rgba(229,56,59,.2),0 0 0 28px rgba(229,56,59,.06),0 14px 36px rgba(229,56,59,.45)}}
+@keyframes blinken{50%{opacity:.55}}
+.reiter button{width:58px}
+.reiter .foto{color:#b9b9c2}
+.mikro-text{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0));z-index:5;margin:0;padding:8px 16px;border-radius:999px;background:rgba(28,28,32,.95);color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.reiter .mikro.laeuft,.reiter .mikro.arbeitet,.reiter .foto.arbeitet{animation:none}}
